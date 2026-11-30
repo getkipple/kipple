@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { platform } from "@platform";
 import { useNarrow } from "../lib/narrow";
 import type { Card, Library } from "../lib/types";
 import { T, formatNumber } from "../i18n";
@@ -7,8 +6,8 @@ import { CardView } from "./CardView";
 import { Icon } from "./Icon";
 import { taskRow } from "./TodayDialog";
 import type { DailyTask } from "../lib/today";
-import type { linkCounts } from "../lib/linkcheck";
 import { hueOf, type ListKey, type Scope } from "./nav";
+import cleanupHero from "../assets/cleanup-hero.webp";
 
 const WIDE_GAP = 16;
 /** On a phone: two columns with a tighter gap, like a pinboard app. */
@@ -39,6 +38,8 @@ export function Overview(props: {
   /** Groups of similar topics and tags that could be merged. */
   tidyCount: number;
   onTidy: () => void;
+  /** Cards still in Cleanup's piles: the banner on top shows while there are any. */
+  cleanupLeft: number;
   activeId: number | null;
   onScope: (s: Scope) => void;
   onOpen: (c: Card) => void;
@@ -56,13 +57,6 @@ export function Overview(props: {
   onToday: (start: number) => void;
   /** Three more once today's are done; undefined when there's nothing else. */
   onTodayMore?: () => void;
-  /** "Check links": the last results; undefined where links can't be fetched (then no block). */
-  links?: ReturnType<typeof linkCounts>;
-  /** Something is already running (a load, the AI, a check): the button waits. */
-  checking?: boolean;
-  onCheckLinks?: () => void;
-  onShowBroken?: () => void;
-  onJunkBroken?: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [outer, setWidth] = useState(1000);
@@ -83,6 +77,8 @@ export function Overview(props: {
 
   return (
     <div className="grid-scroll overview" ref={ref}>
+      {props.cleanupLeft > 0 && <CleanupBanner count={props.cleanupLeft} onGo={() => props.onScope({ kind: "cleanup" })} />}
+
       {sections.length === 0 && props.topics.length === 0 && (
         <div className="empty">
           <b>{T.overview.emptyTitle}</b>
@@ -100,10 +96,6 @@ export function Overview(props: {
             {T.tidy.noticeAction}
           </button>
         </div>
-      )}
-
-      {props.links && props.onCheckLinks && props.links.links > 0 && (
-        <LinkCheck counts={props.links} busy={!!props.checking} onRun={props.onCheckLinks} onShow={props.onShowBroken} onJunk={props.onJunkBroken} />
       )}
 
       {sections.map((s) => (
@@ -226,59 +218,16 @@ function TodayBanner(props: { tasks: Array<DailyTask | null>; onOpen: (start: nu
   );
 }
 
-/** "Check links" on the overview: a button, then three numbers, and what to do with the gone ones. */
-function LinkCheck(props: { counts: ReturnType<typeof linkCounts>; busy: boolean; onRun: () => void; onShow?: () => void; onJunk?: () => void }) {
-  const L = T.linkCheck;
-  const { counts } = props;
-  const checked = counts.checked > 0;
-  // Junking every gone link is one step from a mistake: the first press asks, the second does it.
-  const [sure, setSure] = useState(false);
+/** The top of the start screen: how much is still in a heap, and the way into Cleanup. */
+function CleanupBanner(props: { count: number; onGo: () => void }) {
   return (
-    <section className="link-check" aria-labelledby="link-check-h">
-      <header>
-        <Icon name="link" />
-        <div className="link-check-titles">
-          <h2 id="link-check-h">{L.title}</h2>
-          <span className="hint">{platform.kind === "web" ? L.hintWeb : L.hint}</span>
-        </div>
-        <button className="secondary small-btn" onClick={props.onRun} disabled={props.busy}>
-          {checked ? L.again : L.run(counts.links)}
-        </button>
-      </header>
-      {checked && (
-        <div className="link-check-stats">
-          <div className="stat ok">
-            <b>{formatNumber(counts.ok)}</b>
-            <span>{L.ok}</span>
-          </div>
-          <div className="stat broken">
-            <b>{formatNumber(counts.broken.length)}</b>
-            <span>{L.broken}</span>
-            {counts.broken.length > 0 && (
-              <span className="stat-actions">
-                <button className="link-btn" onClick={props.onShow}>
-                  {L.show}
-                </button>
-                <button
-                  className="link-btn"
-                  onClick={() => {
-                    if (!sure) return setSure(true);
-                    setSure(false);
-                    props.onJunk?.();
-                  }}
-                  onBlur={() => setSure(false)}
-                >
-                  {sure ? L.junkSure : L.junk(counts.broken.length)}
-                </button>
-              </span>
-            )}
-          </div>
-          <div className="stat unknown" title={L.unknownHint}>
-            <b>{formatNumber(counts.unknown)}</b>
-            <span>{L.unknown}</span>
-          </div>
-        </div>
-      )}
+    <section className="cleanup-banner" aria-labelledby="cleanup-banner-h">
+      <div className="cleanup-banner-copy">
+        <h2 id="cleanup-banner-h">{T.overview.heroTitle(props.count)}</h2>
+        <p>{T.overview.heroText}</p>
+        <button onClick={props.onGo}>{T.overview.heroAction}</button>
+      </div>
+      <img className="cleanup-banner-art" src={cleanupHero} alt="" width={960} height={536} decoding="async" />
     </section>
   );
 }

@@ -17,7 +17,7 @@ export const LIKE_MIN = 3;
 /** "Old" is anything saved longer ago than this. */
 export const OLD_YEARS = 2;
 
-export type PileKind = "junk" | "dupes" | "channel" | "site" | "like" | "photos" | "videos" | "files" | "audio" | "old" | "notes" | "rest";
+export type PileKind = "gone" | "junk" | "dupes" | "channel" | "site" | "like" | "photos" | "videos" | "files" | "audio" | "old" | "notes" | "rest";
 
 export interface Pile {
   /** Stable while the pile exists: the kind, plus the channel or site. */
@@ -130,6 +130,18 @@ export function breakdown(cards: Card[], now = Date.now(), likes = true): Breakd
 
   const year = oldest ? new Date(oldest).getFullYear() : NaN;
   return { total, since: Number.isFinite(year) ? year : undefined, sorted, sensitive, piles };
+}
+
+/**
+ * Links the site itself says are gone (Check links, linkcheck.ts), as a pile of their own. Unlike the
+ * other piles it takes cards already sorted too: a dead link in a topic is still dead.
+ * Undo puts back what each card had, so a kept or sorted card comes back as it was.
+ */
+export function gonePile(cards: Card[], ids: number[]): Pile | undefined {
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  // Like every pile, nothing that looks like a password or key is offered in bulk.
+  const found = ids.map((id) => byId.get(id)).filter((c): c is Card => !!c && !c.removed && !c.sensitive);
+  return found.length ? { key: "gone", kind: "gone", cards: found } : undefined;
 }
 
 export type Decision = "keep" | "topic" | "junk" | "keepOne";

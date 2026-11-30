@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Card } from "./types";
 import { applyEdits, editLines, effectiveAction, makeEdit, parseEdits, patchUser } from "./library";
-import { CHANNEL_MIN, LIKE_MIN, breakdown, decide, restore, takeBack, type Pile } from "./cleanup";
+import { CHANNEL_MIN, LIKE_MIN, breakdown, decide, gonePile, restore, takeBack, type Pile } from "./cleanup";
+import { linkCounts } from "./linkcheck";
 import logicSource from "./cleanup.ts?raw";
 import screenSource from "../components/Cleanup.tsx?raw";
 
@@ -368,5 +369,38 @@ describe("the edit log", () => {
     const torn = editLines([makeEdit(1, { kept: true }), makeEdit(2, { kept: true })]).slice(0, -12);
     const next = makeEdit(3, { topic: "Travel" });
     expect(parseEdits(torn + editLines([next])).map((e) => e.id)).toEqual([1, 3]);
+  });
+});
+
+describe("gonePile", () => {
+  const gone = (id: number, over: Partial<Card> = {}) => card(id, { urls: [`https://gone.example/${id}`], link: { url: `https://gone.example/${id}`, fetchedAt: "2026-11-01T00:00:00Z", health: "broken" }, ...over });
+
+  it("holds the links the site says are gone, in the order found, even ones already in a topic or kept", () => {
+    const cards = [gone(3), card(1, { urls: ["https://ok.example"], link: { url: "https://ok.example", fetchedAt: "2026-11-01T00:00:00Z", health: "ok" } }), gone(2, { user: { topic: "Travel" } }), gone(5, { user: { kept: true } })];
+    const p = gonePile(cards, linkCounts(cards).broken);
+    expect(p).toMatchObject({ key: "gone", kind: "gone" });
+    expect(p?.cards.map((c) => c.id)).toEqual([3, 2, 5]);
+  });
+
+  it("leaves out removed cards and ids it can't find, and is nothing when no link is gone", () => {
+    const cards = [gone(1), gone(2, { removed: true })];
+    expect(gonePile(cards, [1, 2, 99])?.cards.map((c) => c.id)).toEqual([1]);
+    expect(gonePile(cards, [])).toBeUndefined();
+    expect(gonePile(cards, [99])).toBeUndefined();
+  });
+
+  it("never offers a link already in the junk", () => {
+    const cards = [gone(1, { user: { action: "junk" } }), gone(2)];
+    expect(gonePile(cards, linkCounts(cards).broken)?.cards.map((c) => c.id)).toEqual([2]);
+  });
+
+  it("never offers a card that looks like a password or key", () => {
+    const cards = [gone(1, { sensitive: true }), gone(2)];
+    expect(gonePile(cards, [1, 2])?.cards.map((c) => c.id)).toEqual([2]);
+  });
+
+  it("goes to the junk in one decision", () => {
+    const p = gonePile([gone(1), gone(2)], [1, 2])!;
+    expect(decide(p, "junk")).toEqual([{ ids: [1, 2], patch: { action: "junk" } }]);
   });
 });

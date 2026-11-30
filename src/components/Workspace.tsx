@@ -91,6 +91,9 @@ export function Workspace(props: {
   /** The signed-in Telegram account, shown at the top of the sidebar. */
   tgAccount?: TelegramAccount | null;
   onRunAi: () => void;
+  /** Links still without a preview; 0 hides the button (previews off in Settings, or nothing to load). */
+  needPreviews: number;
+  onLoadPreviews: () => void;
   /** Ask the AI to name one photo from its content (sends that picture). */
   onNameImage?: (card: Card) => void;
   /** Signed in to Telegram: jump to the card's message in Saved Messages. */
@@ -641,12 +644,18 @@ export function Workspace(props: {
                 </button>
               </span>
             ) : (
-              props.needAi > 0 &&
-              props.offerAi && (
-                <button className="secondary small-btn" onClick={props.onRunAi} title={T.toolbar.runAiHint}>
-                  <Icon name="sparkle" size={14} /> {T.toolbar.runAi(props.needAi)}
-                </button>
-              )
+              <>
+                {props.needPreviews > 0 && (
+                  <button className="secondary small-btn" onClick={props.onLoadPreviews} title={T.toolbar.loadPreviewsHint}>
+                    <Icon name="link" size={14} /> {T.toolbar.loadPreviews(props.needPreviews)}
+                  </button>
+                )}
+                {props.needAi > 0 && props.offerAi && (
+                  <button className="secondary small-btn" onClick={props.onRunAi} title={T.toolbar.runAiHint}>
+                    <Icon name="sparkle" size={14} /> {T.toolbar.runAi(props.needAi)}
+                  </button>
+                )}
+              </>
             )}
             {props.onLoadTelegram && (
               <button className="icon-btn" onClick={props.onLoadTelegram} disabled={!!props.job} title={T.toolbar.loadTelegram}>
@@ -675,6 +684,7 @@ export function Workspace(props: {
             sections={sections}
             topics={topics}
             tidyCount={tidyCount}
+            cleanupLeft={cleanupLeft}
             onTidy={() => setTidy(suggestMerges(names.topics).length || !FEATURES.tags ? "topics" : "tags")}
             today={FEATURES.today && plan.keys.length ? todayTasks : undefined}
             onToday={openToday}
@@ -688,14 +698,6 @@ export function Workspace(props: {
             onSource={pickSource}
             onOpenLink={(u) => void platform.openUrl(u)}
             onDragStart={narrow ? undefined : (c, e) => dragCards([c.id], e)}
-            links={props.onCheckLinks ? links : undefined}
-            checking={!!props.job}
-            onCheckLinks={props.onCheckLinks}
-            onShowBroken={() => {
-              pickScope({ kind: "list", key: "all" });
-              setPile({ title: T.linkCheck.pile, ids: new Set(links.broken) });
-            }}
-            onJunkBroken={() => onEdit(links.broken, { action: "junk" })}
           />
         ) : cleanup ? (
           <Cleanup
@@ -710,6 +712,7 @@ export function Workspace(props: {
             onSensitive={() => pickScope({ kind: "list", key: "sensitive" })}
             onBoard={() => pickScope({ kind: "list", key: "all" })}
             onApplyTelegram={props.onApplyTelegram}
+            links={props.onCheckLinks && links.links > 0 ? { counts: links, busy: !!props.job, hint: platform.kind === "web" ? T.linkCheck.hintWeb : T.linkCheck.hint, onRun: props.onCheckLinks } : undefined}
           />
         ) : (
         <>

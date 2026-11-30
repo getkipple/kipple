@@ -3,6 +3,7 @@
 // (IndexedDB); photos are read from the folder the user picks and live only until reload.
 import { T } from "../i18n";
 import { joinPath, type Platform } from "./types";
+import { isBundledAsset } from "../lib/assetUrl";
 
 const DB = "saved-board";
 const STORE = "files";
@@ -82,7 +83,7 @@ export const platform: Platform = {
     };
   },
   mediaUrl(_sourceDir, rel) {
-    if (rel.startsWith("data:")) return rel; // demo data
+    if (rel.startsWith("data:") || isBundledAsset(rel)) return rel; // demo data
     const k = key(rel);
     const cached = objectUrls.get(k);
     if (cached) return cached;
@@ -93,7 +94,7 @@ export const platform: Platform = {
     return url;
   },
   async readMedia(_sourceDir, rel) {
-    if (rel.startsWith("data:")) return (await fetch(rel)).blob();
+    if (rel.startsWith("data:") || isBundledAsset(rel)) return (await fetch(rel)).blob();
     const f = media.get(key(rel));
     if (!f) throw new Error(T.importer.fileGone(rel));
     return f;

@@ -56,8 +56,24 @@ export function remoteAssetsOn(): boolean {
   return remoteAssets;
 }
 
-/** `url` if the app may show it now: always data:/blob:, web addresses only while previews are on. */
+/**
+ * Pictures shipped inside the app itself (the demo's covers and photos): the exact URLs the build gave them, so nothing
+ * from a page or an export can pass as one. They are loaded from the app, never from another site.
+ */
+const bundled = new Set<string>();
+
+export function addBundledAssets(urls: Iterable<string>): void {
+  for (const u of urls) bundled.add(u);
+}
+
+/** Whether `url` is one of the app's own shipped pictures (see addBundledAssets). */
+export function isBundledAsset(url: string | undefined): boolean {
+  return !!url && bundled.has(url);
+}
+
+/** `url` if the app may show it now: always data:/blob: and the app's own pictures, web addresses only while previews are on. */
 export function shownAssetUrl(url: string | undefined): string | undefined {
+  if (isBundledAsset(url)) return url;
   const safe = publicAssetUrl(url);
   if (!safe || remoteAssets || /^(data:image\/|blob:)/i.test(safe)) return safe;
   return undefined;

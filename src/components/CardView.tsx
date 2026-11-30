@@ -98,6 +98,21 @@ export function displayTitle(card: Card): string {
   return kind ? `${kind}, ${formatDate(card.date)}` : T.common.untitled;
 }
 
+/**
+ * A note to self drawn as a sticker: its own text set large on the card instead of an empty tile.
+ * Not for sensitive notes (a password stays small) or unreadable ones. A title is kept only when it
+ * says something the text's first line doesn't.
+ */
+export function noteFace(card: Card): { title?: string; text: string } | undefined {
+  // Plain text without a link: your own notes and text posts forwarded from channels alike (long ones are clamped).
+  if (card.kind !== "text" || card.urls.length > 0 || card.sensitive || isUnreadable(card)) return undefined;
+  const text = card.text.trim().replace(/\n\s*\n(\s*\n)+/g, "\n\n");
+  if (!text) return undefined;
+  const title = effectiveTitle(card).trim();
+  const first = text.split("\n")[0].trim();
+  return title && title !== first ? { title, text } : { text };
+}
+
 function excerptOf(card: Card): string {
   const title = displayTitle(card);
   const link = linkText(card.link);
@@ -194,13 +209,18 @@ export function CardView(props: {
   const show = (f: CardField) => !hidden.includes(f);
   const tags = (FEATURES.tags && show("tags") ? effectiveTags(card) : []).slice(0, view === "headlines" ? 3 : 4);
   const title = displayTitle(card);
-  const excerpt = view === "headlines" || !show("excerpt") ? "" : excerptOf(card);
+  // Grid and masonry draw a note to self as a sticker: its text on the card, no empty tile.
+  const fullFace = (view === "grid" || view === "masonry") && show("cover") ? noteFace(card) : undefined;
+  // A hidden title field hides the sticker's title too, as on every other card.
+  const face = fullFace && !show("title") ? { text: fullFace.text } : fullFace;
+  const excerpt = view === "headlines" || !show("excerpt") || face ? "" : excerptOf(card);
   const site = siteOf(card);
   // The channel it came from, always: two links to the same site from different channels mean different things.
   const source = card.forwardedFrom && card.forwardedFrom !== site ? card.forwardedFrom : undefined;
   const fileMeta = [formatSize(card.media?.size), card.kind === "video" ? "" : formatDuration(card.media?.duration)].filter(Boolean).join(" · ");
 
-  const cls = ["card", enter && "enter", `view-${view}`, `kind-${card.kind}`, props.selected && "selected", props.active && "active", action === "junk" && "junk", props.selecting && "selecting", moveAt && "menu-open", !show("cover") && "no-cover", view === "list" && props.look?.coverSide === "right" && "cover-right"]
+  const noteHue = face ? ({ "--h": hueOf(effectiveTopic(card) || card.kind) } as React.CSSProperties) : undefined;
+  const cls = ["card", enter && "enter", `view-${view}`, `kind-${card.kind}`, props.selected && "selected", props.active && "active", action === "junk" && "junk", props.selecting && "selecting", moveAt && "menu-open", face && "note", !show("cover") && "no-cover", view === "list" && props.look?.coverSide === "right" && "cover-right"]
     .filter(Boolean)
     .join(" ");
 
@@ -209,7 +229,7 @@ export function CardView(props: {
       className={cls}
       draggable={props.onDragStart ? true : undefined}
       onDragStart={props.onDragStart}
-      style={enter && enterDelay ? { animationDelay: `${enterDelay}ms` } : undefined}
+      style={enter && enterDelay ? { animationDelay: `${enterDelay}ms`, ...noteHue } : face ? noteHue : undefined}
       onAnimationStart={(e) => {
         if (e.target === e.currentTarget && e.animationName === "k-card-in") props.onEntered?.();
       }}
@@ -218,14 +238,27 @@ export function CardView(props: {
         else props.onOpen();
       }}
     >
-      {view !== "headlines" && show("cover") && <Cover lib={lib} card={card} view={view} />}
+      {face ? (
+        <div className="note-face">
+          {face.title ? (
+            <>
+              <h3 className="note-title">{face.title}</h3>
+              <p className="note-text" dir="auto">{face.text}</p>
+            </>
+          ) : (
+            <h3 className="note-text" dir="auto">{face.text}</h3>
+          )}
+        </div>
+      ) : (
+        view !== "headlines" && show("cover") && <Cover lib={lib} card={card} view={view} />
+      )}
       {view === "headlines" && (
         <span className="kind-dot">
           <Icon name={KIND_ICON[card.kind] ?? "file"} size={15} />
         </span>
       )}
       <div className="card-body">
-        {show("title") && <h3 title={title}>{title}</h3>}
+        {show("title") && !face && <h3 title={title}>{title}</h3>}
         {excerpt && <p className="excerpt">{excerpt}</p>}
         {show("tags") && (tags.length > 0 || action || card.sensitive || important) && view !== "headlines" && (
           <div className="tags">

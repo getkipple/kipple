@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { publicAssetUrl, setRemoteAssets, shownAssetUrl } from "./assetUrl";
+import { addBundledAssets, publicAssetUrl, setRemoteAssets, shownAssetUrl } from "./assetUrl";
 
 describe("publicAssetUrl (pictures a page names, shown straight in the app)", () => {
   it("keeps ordinary web addresses and data/blob pictures", () => {
@@ -55,5 +55,14 @@ describe("shownAssetUrl (link previews switched off)", () => {
     setRemoteAssets(true);
     expect(shownAssetUrl("https://cdn.example.com/og.jpg")).toBe("https://cdn.example.com/og.jpg");
     expect(shownAssetUrl("http://192.168.0.1/x.png")).toBeUndefined();
+  });
+
+  it("shows pictures shipped inside the app while link previews are off, and only those", () => {
+    setRemoteAssets(false);
+    const shipped = "http://tauri.localhost/assets/demo-cover-3f2a.webp";
+    addBundledAssets([shipped]);
+    expect(shownAssetUrl(shipped)).toBe(shipped);
+    expect(shownAssetUrl("http://tauri.localhost/assets/other-1b2c.webp")).toBeUndefined();
+    expect(shownAssetUrl("/app/assets/demo-cover-3f2a.webp")).toBeUndefined();
   });
 });

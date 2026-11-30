@@ -112,6 +112,45 @@ test("Settings opens and closes without saving", async ({ kipple }) => {
   await expect(title).toBeHidden();
 });
 
+test("Settings shows one section at a time", async ({ kipple }) => {
+  await kipple.getByRole("button", { name: ui((d) => d.toolbar.settings) }).first().click();
+  const dialog = kipple.getByRole("dialog", { name: ui((d) => d.settings.title) });
+  await expect(dialog.getByRole("tab", { name: ui((d) => d.settings.secAppearance) })).toHaveAttribute("aria-selected", "true");
+  await expect(dialog.getByText(ui((d) => d.theme.label), { exact: true })).toBeVisible();
+  await dialog.getByRole("tab", { name: ui((d) => d.settings.secData) }).click();
+  // Only looked at, never held: in the desktop app this is the real button.
+  await expect(dialog.getByText(ui((d) => d.settings.wipe), { exact: true })).toBeVisible();
+  await expect(dialog.getByText(ui((d) => d.theme.label), { exact: true })).toBeHidden();
+  await dialog.getByRole("button", { name: ui((d) => d.common.close) }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test("Settings sections follow the arrow keys", async ({ kipple }) => {
+  await kipple.getByRole("button", { name: ui((d) => d.toolbar.settings) }).first().click();
+  const dialog = kipple.getByRole("dialog", { name: ui((d) => d.settings.title) });
+  await dialog.getByRole("tab", { name: ui((d) => d.settings.secAppearance) }).focus();
+  await kipple.keyboard.press("End");
+  const last = dialog.getByRole("tab").last();
+  await expect(last).toBeFocused();
+  await expect(last).toHaveAttribute("aria-selected", "true");
+  await expect(dialog.getByRole("tabpanel")).toHaveCount(1);
+  await dialog.getByRole("button", { name: ui((d) => d.common.close) }).click();
+});
+
+test("Settings on a phone: list first, then a section, then back", async ({ kipple }) => {
+  test.skip(!!process.env.KIPPLE_CDP, "the desktop window has a fixed size");
+  await kipple.setViewportSize({ width: 390, height: 844 });
+  await kipple.getByRole("button", { name: ui((d) => d.toolbar.settings) }).first().click();
+  const dialog = kipple.getByRole("dialog", { name: ui((d) => d.settings.title) });
+  const data = dialog.getByRole("tab", { name: ui((d) => d.settings.secData) });
+  await data.click();
+  await expect(dialog.getByText(ui((d) => d.settings.wipe))).toBeVisible();
+  await expect(data).toBeHidden();
+  await dialog.getByRole("button", { name: ui((d) => d.settings.back) }).click();
+  await expect(data).toBeFocused();
+  await dialog.getByRole("button", { name: ui((d) => d.common.close) }).click();
+});
+
 // The safety net itself: in the desktop app, commands that change Telegram never reach Rust.
 // The probe is a command that doesn't exist, so even without the guard nothing would happen.
 test("Telegram-changing commands are blocked in the desktop app", async ({ kipple }) => {
@@ -137,4 +176,50 @@ test("only cards that can be selected offer Select: none on the overview, every 
   const card = kipple.locator("article").first();
   await card.hover();
   await expect(select(card)).toHaveCount(1);
+});
+
+// The round Close over a full-window photo: the cross sits in the middle of its circle. The
+// global button padding once squeezed the icon's box, and the cross slid 6 px to the right.
+test("the full-window photo's Close has its cross in the middle", async ({ kipple, openAllCards, sampleLibrary }) => {
+  await openAllCards();
+  const photos = kipple.getByRole("button", { name: ui((d) => d.nav.photos) });
+  if (!sampleLibrary) test.skip((await photos.count()) === 0, "no photos in this library");
+  await photos.first().click();
+  try {
+    await openCard(kipple.locator("article").first());
+    const photo = kipple.locator("img.zoomable").filter({ visible: true }).first();
+    // In a real library the first photo may still be only in Telegram, with nothing to open.
+    if (!sampleLibrary) test.skip(!(await photo.isVisible({ timeout: 3000 }).catch(() => false)), "the first photo card has no downloaded photo");
+    await photo.click();
+    const close = kipple.getByRole("dialog", { name: ui((d) => d.gallery.label) }).getByRole("button", { name: ui((d) => d.common.close) });
+    await expect(close).toBeVisible();
+    const button = (await close.boundingBox())!;
+    const icon = (await close.locator("svg").boundingBox())!;
+    expect(Math.abs(icon.x + icon.width / 2 - (button.x + button.width / 2))).toBeLessThanOrEqual(1);
+    expect(Math.abs(icon.y + icon.height / 2 - (button.y + button.height / 2))).toBeLessThanOrEqual(1);
+    await close.click();
+    await expect(close).toBeHidden();
+  } finally {
+    try {
+      // Escape closes the photo, then the card.
+      for (const overlay of [kipple.locator(".lightbox"), kipple.getByRole("complementary", { name: ui((d) => d.detail.label) })]) {
+        if (await overlay.isVisible()) await kipple.keyboard.press("Escape");
+        await expect(overlay).toBeHidden();
+      }
+    } finally {
+      await photos.first().click(); // back to everything, so the app is left as it was
+    }
+  }
+});
+
+test("the overview's cleanup banner opens Cleanup", async ({ kipple, sampleLibrary }) => {
+  const overview = kipple.getByRole("button", { name: ui((d) => d.nav.home, { prefix: true }) }).first();
+  await overview.click();
+  const go = kipple.getByRole("button", { name: ui((d) => d.overview.heroAction) });
+  if (!sampleLibrary) test.skip(!(await go.isVisible()), "nothing left to clean up in this library");
+  await expect(go).toBeVisible();
+  await go.click();
+  await expect(kipple.getByRole("heading", { level: 1, name: ui((d) => d.cleanup.title) })).toBeVisible();
+  // Back to the start screen, so the next test doesn't begin on Cleanup.
+  await overview.click();
 });

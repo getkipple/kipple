@@ -1131,6 +1131,63 @@ code {
   -webkit-line-clamp: 2;
 }
 
+/* A note to self as a sticker: the whole card in the tile colour, its text set large. */
+.card.note:not(.selected) {
+  background: hsl(var(--h) var(--tile-s) var(--tile-l));
+}
+.note-face {
+  padding: 16px 16px 0;
+  color: hsl(var(--h) 30% 22%);
+}
+/* On a sticker the buttons sit at the bottom, over the date, so they never cover the text. */
+.card.note .hover-actions {
+  top: auto;
+  bottom: 8px;
+}
+.card .note-face .note-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 650;
+  opacity: 0.75;
+}
+.card .note-face .note-text {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 10;
+  overflow: hidden;
+}
+.card.view-grid .note-face {
+  /* At least as tall as a cover, so rows line up; a clamped text may make it taller, never cut. */
+  aspect-ratio: 16 / 10;
+}
+.card.view-grid .note-face .note-text {
+  -webkit-line-clamp: 6;
+}
+.card.view-grid .note-face .note-title + .note-text {
+  -webkit-line-clamp: 5;
+}
+.card.note .meta-row {
+  color: hsl(var(--h) 22% 32%);
+}
+:root[data-theme="dark"] .note-face {
+  color: hsl(var(--h) 30% 90%);
+}
+:root[data-theme="dark"] .card.note .meta-row {
+  color: hsl(var(--h) 18% 80%);
+}
+
 /* List view: thumbnail on the left */
 .card.view-list {
   display: flex;
@@ -1650,6 +1707,7 @@ code {
   height: 36px;
   border-radius: 50%;
   border: 0;
+  padding: 0; /* the global button padding would leave the icon 8 px of room and push it right */
   display: grid;
   place-items: center;
   background: rgba(255, 255, 255, 0.12);
@@ -3743,65 +3801,88 @@ kbd {
   font-size: 13px;
 }
 
-/* Overview: "Check links" */
-.link-check {
-  margin-top: 12px;
-  padding: 14px 16px;
-  border-radius: var(--radius);
-  background: var(--panel);
-  box-shadow: var(--shadow);
+
+/* Cleanup: the "Check links" row before the piles */
+.cl-links {
+  margin-top: 16px;
 }
-.link-check header {
+.cl-links + .cl-piles {
+  margin-top: 8px;
+}
+
+/* Overview: the cleanup banner on top. The mascot picture carries it; the panel stays quiet. */
+.cleanup-banner {
+  /* A warm tint taken from the picture's own paper, not a theme token: the drawing sits on it. */
+  --banner-bg: #f7f1ea;
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
+  margin: 16px 0 8px;
+  padding: 32px 48px;
+  border-radius: 24px;
+  background: var(--banner-bg);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  container-type: inline-size;
 }
-.link-check header > .icon {
+:root[data-theme="dark"] .cleanup-banner {
+  --banner-bg: #26211c;
+}
+.cleanup-banner-copy {
+  position: relative;
+  z-index: 1;
+  max-width: min(560px, max(240px, calc(100% - 440px)));
+}
+.cleanup-banner h2 {
+  margin: 0 0 8px;
+  font-size: 28px;
+  line-height: 1.15;
+  font-weight: 700;
+}
+.cleanup-banner p {
+  margin: 0 0 24px;
   color: var(--muted);
-}
-.link-check-titles {
-  flex: 1;
-  min-width: 0;
-}
-.link-check-titles h2 {
-  margin: 0;
   font-size: 15px;
+  line-height: 1.45;
 }
-.link-check-titles .hint {
-  color: var(--muted);
-  font-size: 12px;
+.cleanup-banner button {
+  padding: 10px 20px;
+  border-radius: 12px;
+  font-weight: 600;
 }
-.link-check-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-  margin-top: 12px;
+.cleanup-banner-art {
+  position: absolute;
+  right: 24px;
+  bottom: -8px;
+  height: 236px;
+  width: auto;
+  pointer-events: none;
 }
-.link-check .stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  padding: 10px 6px;
-  border-radius: 10px;
-  background: var(--hover);
-  font-size: 12px;
-  color: var(--muted);
-  text-align: center;
+/* Room for the picture: the panel is as tall as the picture needs. */
+@container (min-width: 861px) {
+  .cleanup-banner-copy {
+    min-height: 168px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+  }
 }
-.link-check .stat b {
-  font-size: 22px;
-  font-weight: 650;
-  color: var(--ink);
+/* Too narrow for text and picture side by side: the text gets the whole width. */
+@container (max-width: 860px) {
+  .cleanup-banner-art {
+    display: none;
+  }
+  .cleanup-banner-copy {
+    max-width: none;
+  }
 }
-.link-check .stat.ok b {
-  color: var(--ok);
-}
-.link-check .stat.broken b {
-  color: var(--accent-ink);
-}
-.stat-actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 2px;
+@media (max-width: 700px) {
+  .cleanup-banner {
+    min-height: 0;
+    padding: 20px;
+  }
+  .cleanup-banner h2 {
+    font-size: 22px;
+  }
 }

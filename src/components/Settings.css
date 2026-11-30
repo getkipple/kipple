@@ -1,9 +1,72 @@
 /* Settings dialog, after the "kipple-welcome" Claude Design handoff (screens 05 and 06). */
+/* Sections in a left column, one section on the right (Mikhail's pick "A", 2026-11-25). */
 .modal.s2 {
   padding: 0;
   gap: 0;
-  width: min(680px, 94vw);
+  width: min(880px, 94vw);
+  /* A fixed height, so switching sections doesn't make the window jump. */
+  height: min(620px, 88vh);
   overflow: hidden;
+}
+.s2-main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.s2-nav {
+  width: 210px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 10px;
+  background: var(--side);
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+}
+.s2-nav [role="tablist"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+/* Same look as the main sidebar's items (.side-item). */
+.s2-nav [role="tab"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: var(--ink);
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+.s2-nav [role="tab"] > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.s2-nav [role="tab"] > span {
+  flex: 1;
+  min-width: 0;
+}
+.s2-nav [role="tab"]:hover {
+  background: var(--hover);
+}
+.s2-nav [role="tab"].on {
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  font-weight: 600;
+}
+.s2-nav [role="tab"].on > svg {
+  color: var(--accent);
+}
+.s2-nav-chev,
+.s2-back {
+  display: none;
+}
+.s2-nav .s2-version {
+  padding: 4px 10px;
 }
 
 .s2-head {
@@ -47,23 +110,17 @@
 }
 
 .s2-body {
+  flex: 1;
+  min-width: 0;
   overflow-y: auto;
-  padding: 4px 24px 20px;
+  padding: 18px 26px 20px;
   display: flex;
   flex-direction: column;
 }
 .s2-sec {
-  margin: 18px 4px 8px;
-  font-size: 11.5px;
+  margin: 0 0 4px;
+  font-size: 15px;
   font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.s2-panel {
-  background: var(--side);
-  border-radius: 14px;
-  padding: 2px 16px;
 }
 .s2-row {
   display: flex;
@@ -101,7 +158,7 @@
 .s2-text code {
   align-self: flex-start;
   font-size: 12px;
-  background: var(--panel);
+  background: var(--side);
   border-radius: 5px;
   padding: 1px 6px;
 }
@@ -194,7 +251,7 @@
 
 /* «Для продвинутых» */
 .s2-advanced {
-  margin-top: 20px;
+  margin-top: 12px;
   border: 1px solid var(--line);
   border-radius: 14px;
   background: var(--panel);
@@ -286,16 +343,65 @@
   word-break: break-all;
 }
 
-/* Phones (browser demo): the dialog is a bottom sheet, rows put their control under the label. */
+/* Phones (browser demo): the dialog is a bottom sheet with the list of sections first; a section
+   opens over it with a back button. Rows put their control under the label. */
 @media (max-width: 640px) {
   .modal.s2 {
     width: 100%;
+    height: 92dvh;
+  }
+  .s2-nav {
+    width: 100%;
+    border-right: 0;
+    background: var(--bg);
+    padding: 12px;
+  }
+  .s2-nav [role="tablist"] {
+    gap: 0;
+    background: var(--panel);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .s2-nav [role="tab"],
+  .s2-nav [role="tab"].on {
+    padding: 13px 14px;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    font-weight: 400;
+  }
+  .s2-nav [role="tab"] + [role="tab"] {
+    border-top: 1px solid var(--line);
+  }
+  .s2-nav [role="tab"].on > svg {
+    color: var(--muted);
+  }
+  .s2-nav-chev {
+    display: block;
+  }
+  .s2-body {
+    display: none;
+    padding: 14px 16px 16px;
+  }
+  .s2-open .s2-nav {
+    display: none;
+  }
+  .s2-open .s2-body {
+    display: flex;
+  }
+  .s2-open .s2-back {
+    display: grid;
+    place-items: center;
+    padding: 6px;
+    margin-left: -6px;
+    background: transparent;
+    color: var(--ink);
+  }
+  .s2-open .s2-head-icon {
+    display: none;
   }
   .s2-head {
     padding: 16px 16px 14px;
-  }
-  .s2-body {
-    padding: 4px 12px 16px;
   }
   .s2-row {
     flex-wrap: wrap;

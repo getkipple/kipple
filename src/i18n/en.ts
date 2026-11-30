@@ -1,20 +1,10 @@
 // English interface strings. Same keys as ru.ts; the type makes the build fail on a missing one.
 import type { Dict } from "./ru.js";
+import { DEMO_CARDS_EN } from "./demo.en.js";
 
 const num = (n: number) => n.toLocaleString("en-US");
 const s = (n: number) => (n === 1 ? "" : "s");
 const cards = (n: number) => `${num(n)} card${s(n)}`;
-
-// Titles for the demo's sample cards, so it reads like a real library.
-const DEMO_ARTICLES = ["How to finally organise your bookmarks", "Why we save more than we read", "The case for a weekly review", "Read-later apps, compared", "Notes that link to each other", "Fewer tabs, more focus"];
-/** By topic (in the order of demo.topics), six titles each. */
-const DEMO_TITLES = [
-  ["Colour palettes that work in dark mode", "A type pairing cheat sheet", "Spacing scale: why 4 and 8 px", "Landing page references", "Icon set with a soft line", "Grid systems in print and on screen"],
-  ["Postgres indexes, explained simply", "Git commands I always forget", "How the event loop really works", "Rust ownership in ten minutes", "A tidy README template", "Regex for dates and phone numbers"],
-  ["Ten-minute shakshuka", "Sourdough starter, day by day", "Weekly meal prep plan", "Ramen broth without a pressure cooker", "Lemon olive oil cake", "Spice blends worth mixing yourself"],
-  ["Lisbon in three days", "Night trains across Europe", "Packing list for a week with a carry-on", "Cheap flights: what actually works", "Hidden beaches near Split", "Tokyo neighbourhoods to walk"],
-  ["Index funds vs. picking stocks", "Budget template with three envelopes", "How to read a payslip", "Tax deductions freelancers miss", "Emergency fund: how much is enough", "Subscriptions to cancel this month"],
-];
 
 export const en: Dict = {
   common: {
@@ -192,14 +182,14 @@ export const en: Dict = {
     subtitle: "Everything stays on this computer",
     subtitleWeb: "Everything stays in this browser",
     secAppearance: "Appearance",
-    secAi: "AI tagging",
-    secLinks: "Links",
     secData: "Data",
     secTelegram: "Telegram",
     replyCleanupTitle: "“Open in Telegram” messages",
     replyCleanupDesc: "To take you to a message, Kipple posts a reply quoting it in Saved Messages. Delete it:",
     replyCleanup: { "1m": "After a minute", "1h": "After an hour", never: "Never, I'll delete it myself" },
-    secStats: "Statistics",
+    secPrivacy: "Privacy",
+    sections: "Settings sections",
+    back: "All sections",
     statsTitle: "Anonymous usage stats",
     statsDesc:
       "Once a day the app sends a few counters: version, OS, install week and how often features were used. No id, no IP, no message text. It tells us whether Kipple is worth working on.",
@@ -210,7 +200,7 @@ export const en: Dict = {
     aiImagesTitle: "Name pictures by what's in them",
     aiModelLine: (name: string, hint: string) => `Claude ${name} · ${hint}`,
     fetchLinksTitle: "Link previews",
-    fetchLinksDesc: "Page title, image and description. Requests go only to the sites of your saved links.",
+    fetchLinksDesc: "Page title, image and description. Loaded only when you press “Load previews”; requests go only to the sites of your saved links.",
     dataLibrary: "Library and edits",
     dataWhereWeb: "Stored in this browser",
     dataMedia: "Photos and files",
@@ -289,6 +279,9 @@ export const en: Dict = {
     todo: "Tasks and reminders.",
     recent: "Saved in the last 30 days.",
     duplicates: (groups) => `${num(groups)} ${groups === 1 ? "group" : "groups"}: the same link, file or text. Send the extras to the junk.`,
+    heroTitle: (n) => `${num(n)} ${n === 1 ? "card is" : "cards are"} still in a heap`,
+    heroText: "Kipple groups them into piles. You decide each pile in one click.",
+    heroAction: "Start cleanup",
   },
 
   today: {
@@ -356,6 +349,7 @@ export const en: Dict = {
     introTitle: "Kipple is hungry",
     intro: "It has sorted your Saved Messages into piles. Decide each one, starting at the top.",
     pile: {
+      gone: "Links that are gone",
       junk: "Obvious junk",
       dupes: "Duplicates",
       channel: (name) => `From ${name}`,
@@ -507,20 +501,16 @@ export const en: Dict = {
     close: "close",
   },
   linkCheck: {
-    title: "Link check",
+    title: "Links that no longer open",
     hint: "Only when you press the button. No cookies or keys; requests go only to the sites in your links.",
     hintWeb: "Only when you press the button. No cookies or keys; requests go through our server, which keeps nothing but a short cache.",
     run: (n) => `Check ${num(n)} ${n === 1 ? "link" : "links"}`,
     again: "Check again",
     job: "Checking links",
-    ok: "Open",
-    broken: "Gone",
-    unknown: "Can't tell",
-    unknownHint: "The site blocked us, timed out or returned an error. These cards are left alone.",
-    show: "Show",
-    junk: (n) => `Move ${num(n)} to junk`,
-    junkSure: "Press again to move them",
-    pile: "Gone links",
+    noneGone: "No gone links found",
+    counts: (ok, unknown) => `${num(ok)} open, ${num(unknown)} can't tell.`,
+    goneHint: "The site says the page is gone.",
+    unknownHint: "“Can't tell”: the site blocked us, timed out or returned an error. These cards are left alone.",
   },
   suggestHere: {
     title: (n) => `${num(n)} more ${n === 1 ? "card looks" : "cards look"} like ${n === 1 ? "it belongs" : "they belong"} here`,
@@ -536,6 +526,8 @@ export const en: Dict = {
     showSidebar: "Show sidebar",
     search: "Search",
     clear: "Clear",
+    loadPreviews: (n) => `Load previews: ${num(n)}`,
+    loadPreviewsHint: "Page title, image and description for links that don't have them yet",
     runAiHint: "Tag cards that have no topic or summary yet",
     runAi: (n) => `Tag ${num(n)}`,
     loadTelegram: "Load what's new in Saved Messages",
@@ -780,26 +772,7 @@ export const en: Dict = {
 
   demo: {
     chatName: "Saved Messages (demo)",
-    topics: ["Design", "Programming", "Food", "Travel", "Finance"],
-    article: (i) => DEMO_ARTICLES[i % DEMO_ARTICLES.length],
-    reelTitle: "Anna Cooks on Instagram: \"10-minute pasta 🍝\nThe sauce is ready before the water boils. You only need three things: tomatoes, garlic and good olive oil. Recipe below, save it!\"",
-    reelDescription: "12K likes, 340 comments - anna.cooks on May 1, 2026: \"10-minute pasta 🍝\nThe sauce is ready before the water boils. You only need three things: tomatoes, garlic and good olive oil. Recipe below, save it!\". ",
-    videoTitle: "How Telegram works inside",
-    card: (i, _kind) => DEMO_TITLES[i % 5][Math.floor(i / 5) % 6],
-    summary: "A short note on what's saved here and why you'd come back to it.",
-    groups: ["Color and type", "Grids and layout"],
-    tags: ["css", "ideas", "references"],
-    messages: {
-      2: "Check out this article on masonry #design",
-      4: "References for the landing page",
-      6: "How to make animations",
-      10: "home wifi password: correct-horse-battery",
-      11: "Idea: a bot that sends three random saved messages once a week",
-    },
-    channel: "Design channel",
-    textFile: "shopping.txt",
+    cards: DEMO_CARDS_EN,
     textBody: "Shopping list\n\n- coffee\n- bread\n- E27 light bulb\n\nText files show right inside the card.",
-    // A one-line message whose AI title and summary are longer than the message itself.
-    short: { text: "Important, safety", title: "Reminder: important safety", summary: "A short note saying safety is important, probably a reminder to act on it.", topic: "Security", tags: ["safety", "reminder", "important"] },
   },
 };

@@ -10,6 +10,7 @@ import { openPath, openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check } from "@tauri-apps/plugin-updater";
 import { joinPath, resolveInside, RUNNABLE, type HttpFetch, type Platform, type TelegramApi } from "./types";
+import { isBundledAsset } from "../lib/assetUrl";
 
 // Telegram over MTProto lives in src-tauri/src/telegram.rs; these are thin wrappers around its commands.
 const telegram: TelegramApi = {
@@ -117,6 +118,7 @@ export const platform: Platform = {
     return { dir, readText: (rel) => readTextFile(joinPath(dir, rel)) };
   },
   mediaUrl: (sourceDir, rel) => {
+    if (isBundledAsset(rel)) return rel; // the demo's photos, shipped with the app
     const path = mediaPath(sourceDir, rel);
     return path ? convertFileSrc(path) : undefined;
   },

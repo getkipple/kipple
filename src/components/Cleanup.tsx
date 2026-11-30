@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Card, Library, UserPatch } from "../lib/types";
-import { decide, restore, takeBack, type Breakdown, type Decision, type Done, type Pile, type PileKind } from "../lib/cleanup";
+import { decide, gonePile, restore, takeBack, type Breakdown, type Decision, type Done, type Pile, type PileKind } from "../lib/cleanup";
 import { getTopicRules } from "../lib/library";
+import type { linkCounts } from "../lib/linkcheck";
 import { track } from "../lib/telemetry";
 import { T, formatNumber } from "../i18n";
 import { coverOf, displayTitle } from "./CardView";
@@ -19,7 +20,7 @@ export interface CleanupSession {
 }
 export const NEW_SESSION: CleanupSession = { later: [], undo: [] };
 
-const ICONS: Record<PileKind, string> = { junk: "trash", dupes: "copy", channel: "send", site: "globe", like: "folder", photos: "photo", videos: "video", files: "file", audio: "music", old: "clock", notes: "text", rest: "inbox" };
+const ICONS: Record<PileKind, string> = { gone: "link", junk: "trash", dupes: "copy", channel: "send", site: "globe", like: "folder", photos: "photo", videos: "video", files: "file", audio: "music", old: "clock", notes: "text", rest: "inbox" };
 const SAMPLES = 4;
 /** Two decisions closer together than this are one press that ran on. */
 const DECIDE_GAP_MS = 400;
@@ -59,6 +60,8 @@ export function Cleanup(props: {
   onBoard: () => void;
   /** Undefined where junk can't be deleted in Telegram (the demo, the browser). */
   onApplyTelegram?: () => void;
+  /** "Check links": the last results and the button; undefined where links can't be fetched or there are none. */
+  links?: { counts: ReturnType<typeof linkCounts>; busy: boolean; hint: string; onRun: () => void };
 }) {
   const { breakdown: b, session } = props;
   /** "To a topic" is open for this pile; the pile itself is looked up again when a topic is picked. */
@@ -73,8 +76,12 @@ export function Cleanup(props: {
   const list = useRef<HTMLUListElement>(null);
   const summary = useRef<HTMLHeadingElement>(null);
 
-  const active = b.piles.filter((p) => !session.later.includes(p.key));
-  const later = b.piles.filter((p) => session.later.includes(p.key));
+  const links = props.links;
+  // Dead links come first: the site itself said so, the surest junk there is.
+  const gone = links ? gonePile(props.lib.cards, links.counts.broken) : undefined;
+  const piles = gone ? [gone, ...b.piles] : b.piles;
+  const active = piles.filter((p) => !session.later.includes(p.key));
+  const later = piles.filter((p) => session.later.includes(p.key));
   const done = active.length === 0;
   const sortedTotal = b.sorted.kept + b.sorted.topics + b.sorted.junk;
 
@@ -226,13 +233,35 @@ export function Cleanup(props: {
         </div>
       )}
 
+      {/* While the gone pile is set aside, this row keeps the button to check again. */}
+      {links && !active.some((p) => p.kind === "gone") && (
+        <div className="cl-pile cl-links">
+          <span className="today-icon">
+            <Icon name="link" size={16} />
+          </span>
+          <div className="cl-main">
+            <div className="cl-head">
+              <h3>{links.counts.checked && !links.counts.broken.length ? T.linkCheck.noneGone : T.linkCheck.title}</h3>
+            </div>
+            <p className="hint" title={links.counts.checked ? T.linkCheck.unknownHint : undefined}>
+              {links.counts.checked ? T.linkCheck.counts(links.counts.ok, links.counts.unknown) : links.hint}
+            </p>
+          </div>
+          <div className="cl-actions">
+            <button className={links.counts.checked ? "secondary small-btn" : "small-btn"} onClick={links.onRun} disabled={links.busy}>
+              {links.counts.checked ? T.linkCheck.again : T.linkCheck.run(links.counts.links)}
+            </button>
+          </div>
+        </div>
+      )}
+
       <ul className="cl-piles" ref={list}>
         {active.map((p) => {
           const title = pileTitle(p);
-          const hint = p.kind in c.hint ? c.hint[p.kind as keyof typeof c.hint] : "";
+          const hint = p.kind === "gone" && links ? `${T.linkCheck.goneHint} ${T.linkCheck.counts(links.counts.ok, links.counts.unknown)}` : p.kind in c.hint ? c.hint[p.kind as keyof typeof c.hint] : "";
           return (
             <li key={p.key} className="cl-pile">
-              <span className={`today-icon${p.kind === "junk" || p.kind === "dupes" ? " dupes" : ""}`}>
+              <span className={`today-icon${p.kind === "junk" || p.kind === "dupes" || p.kind === "gone" ? " dupes" : ""}`}>
                 <Icon name={ICONS[p.kind]} size={16} />
               </span>
               <div className="cl-main">
@@ -240,7 +269,11 @@ export function Cleanup(props: {
                   <h3 title={title}>{title}</h3>
                   <small>{formatNumber(p.cards.length)}</small>
                 </div>
-                {hint && <p className="hint">{hint}</p>}
+                {hint && (
+                  <p className="hint" title={p.kind === "gone" ? T.linkCheck.unknownHint : undefined}>
+                    {hint}
+                  </p>
+                )}
               </div>
               <div className="cl-actions" role="group" aria-label={title}>
                 {p.kind === "dupes" && (
@@ -248,12 +281,14 @@ export function Cleanup(props: {
                     {c.keepOne}
                   </button>
                 )}
-                {p.kind === "junk" && (
-                  <button className="small-btn" onClick={() => act(p, "junk")}>
+                {/* While a check runs, the pile still shows the last results, which this run may change. */}
+                {(p.kind === "junk" || p.kind === "gone") && (
+                  <button className="small-btn" onClick={() => act(p, "junk")} disabled={p.kind === "gone" && links?.busy}>
                     {c.toJunk}
                   </button>
                 )}
-                {p.kind !== "dupes" && (
+                {/* A gone link has no "Keep": that mark is also left by a whole site kept here, so it can't hide one. */}
+                {p.kind !== "dupes" && p.kind !== "gone" && (
                   <button className="secondary small-btn" onClick={() => act(p, "keep")}>
                     {c.keep}
                   </button>
@@ -264,13 +299,13 @@ export function Cleanup(props: {
                     {c.toThat(p.name)}
                   </button>
                 )}
-                {p.kind !== "dupes" && p.kind !== "junk" && (
+                {p.kind !== "dupes" && p.kind !== "junk" && p.kind !== "gone" && (
                   <button className="secondary small-btn" aria-expanded={menu?.key === p.key} onClick={(e) => setMenu(menu?.key === p.key ? null : { key: p.key, at: e.currentTarget })}>
                     {c.toTopic}
                   </button>
                 )}
                 {/* A mixed remainder is decided card by card on the board, and a look-alike pile is wanted, not junk. */}
-                {p.kind !== "dupes" && p.kind !== "junk" && p.kind !== "rest" && p.kind !== "like" && (
+                {p.kind !== "dupes" && p.kind !== "junk" && p.kind !== "rest" && p.kind !== "like" && p.kind !== "gone" && (
                   <button className="secondary small-btn" onClick={() => act(p, "junk")}>
                     {c.toJunk}
                   </button>
@@ -278,6 +313,11 @@ export function Cleanup(props: {
                 <button className="secondary small-btn" onClick={() => (track("cleanup_decided", "view"), props.onView(p))}>
                   {c.view}
                 </button>
+                {p.kind === "gone" && links && (
+                  <button className="secondary small-btn" onClick={links.onRun} disabled={links.busy}>
+                    {T.linkCheck.again}
+                  </button>
+                )}
                 <button className="link-btn cl-later" onClick={() => setAside(p)}>
                   {c.later}
                 </button>

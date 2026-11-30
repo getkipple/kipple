@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { platform } from "@platform";
 import type { Settings } from "../lib/store";
 import { FEATURES } from "../lib/features";
@@ -17,6 +17,7 @@ import { telegramErrorText } from "../lib/telegram";
 import { REPLY_CLEANUPS, type ReplyCleanup } from "../lib/tgReplies";
 import type { TelegramApi, TelegramStatus } from "../platform/types";
 import { useEscape } from "./useEscape";
+import { settingsSections, type SettingsSection } from "./settingsSections";
 
 export function SettingsDialog(props: {
   settings: Settings;
@@ -40,6 +41,16 @@ export function SettingsDialog(props: {
   /** Ticking AI on without an earlier consent first shows the consent dialog. */
   const [asking, setAsking] = useState(false);
   const [showPing, setShowPing] = useState(false);
+  const [section, setSection] = useState<SettingsSection>("appearance");
+  /** Phones show the list of sections first; this is true once one is opened. Wider screens show both. */
+  const [opened, setOpened] = useState(false);
+  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
+  const panels = useRef<Partial<Record<SettingsSection, HTMLDivElement | null>>>({});
+  /**
+   * On phones the list and the section replace each other, so focus would fall to the page:
+   * opening a section moves it to the section, Back moves it to the section's item in the list.
+   */
+  const [focusTo, setFocusTo] = useState<"panel" | "tab" | null>(null);
   const theme = useThemePref();
   const L = T.settings;
   const systemName = LANGS.find((l) => l.key === systemLang())?.name ?? "";
@@ -66,16 +77,48 @@ export function SettingsDialog(props: {
     ...Object.entries(rules.sites).map(([key, topic]) => ({ field: "sites" as const, key, topic, label: T.rules.site(key) })),
   ];
 
+  const sections = settingsSections({ telegram: !!platform.telegram, ai: FEATURES.ai, links: platform.canFetchLinks, stats: telemetrySupported() });
+  const SECTION: Record<SettingsSection, { name: string; icon: string }> = {
+    appearance: { name: L.secAppearance, icon: "sun" },
+    telegram: { name: L.secTelegram, icon: "send" },
+    topics: { name: T.rules.title, icon: "hash" },
+    data: { name: L.secData, icon: "folder" },
+    privacy: { name: L.secPrivacy, icon: "eye" },
+  };
+  const current = sections.includes(section) ? section : sections[0];
+
+  useEffect(() => {
+    if (!focusTo) return;
+    setFocusTo(null);
+    if (!window.matchMedia(PHONE).matches) return;
+    if (focusTo === "panel") panels.current[current]?.focus();
+    else tabs.current[sections.indexOf(current)]?.focus();
+  }, [focusTo]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Up and down arrows move between sections, the way a vertical tab list does. */
+  function onNavKey(e: React.KeyboardEvent) {
+    const last = sections.length - 1;
+    const at = sections.indexOf(current);
+    const i = ({ ArrowDown: Math.min(last, at + 1), ArrowUp: Math.max(0, at - 1), Home: 0, End: last } as Record<string, number>)[e.key];
+    if (i === undefined) return;
+    e.preventDefault();
+    setSection(sections[i]);
+    tabs.current[i]?.focus();
+  }
+
   return (
     <>
     <div className="modal-backdrop" onClick={props.onClose}>
-      <div className="modal settings s2" onClick={(e) => e.stopPropagation()}>
+      <div className={`modal settings s2${opened ? " s2-open" : ""}`} role="dialog" aria-modal="true" aria-labelledby="s2-title" onClick={(e) => e.stopPropagation()}>
         <header className="s2-head">
+          <button className="s2-back" onClick={() => (setOpened(false), setFocusTo("tab"))} aria-label={L.back}>
+            <Icon name="left" size={18} />
+          </button>
           <span className="s2-head-icon">
             <Icon name="settings" size={18} />
           </span>
           <div>
-            <h2>{L.title}</h2>
+            <h2 id="s2-title">{L.title}</h2>
             <p>{platform.kind === "web" ? L.subtitleWeb : L.subtitle}</p>
           </div>
           <button className="close" onClick={props.onClose} aria-label={T.common.close}>
@@ -83,8 +126,33 @@ export function SettingsDialog(props: {
           </button>
         </header>
 
-        <div className="s2-body">
-          <h3 className="s2-sec">{L.secAppearance}</h3>
+        <div className="s2-main">
+          <nav className="s2-nav">
+            <div role="tablist" aria-orientation="vertical" aria-label={L.sections} onKeyDown={onNavKey}>
+              {sections.map((id, i) => (
+                <button
+                  key={id}
+                  ref={(el) => void (tabs.current[i] = el)}
+                  id={`s2-tab-${id}`}
+                  role="tab"
+                  aria-selected={id === current}
+                  aria-controls={`s2-panel-${id}`}
+                  tabIndex={id === current ? 0 : -1}
+                  className={id === current ? "on" : ""}
+                  onClick={() => (setSection(id), setOpened(true), setFocusTo("panel"))}
+                >
+                  <Icon name={SECTION[id].icon} size={16} />
+                  <span>{SECTION[id].name}</span>
+                  <Icon name="right" size={14} className="s2-nav-chev" />
+                </button>
+              ))}
+            </div>
+            <span className="s2-version">{props.version ? L.version(props.version) : ""}</span>
+          </nav>
+
+          <div className="s2-body">
+            {(
+              <Panel id="appearance" current={current} name={SECTION.appearance.name} focusRef={panels}>
           <div className="s2-panel">
             <div className="s2-row">
               <div className="s2-text">
@@ -110,11 +178,104 @@ export function SettingsDialog(props: {
               />
             </div>
           </div>
+              </Panel>
+            )}
 
-          {FEATURES.ai && (
-            <>
-          <h3 className="s2-sec">{L.secAi}</h3>
+            {platform.telegram && (
+              <Panel id="telegram" current={current} name={SECTION.telegram.name} focusRef={panels}>
+              <>
+              <div className="s2-panel">
+                <div className="s2-row">
+                  <div className="s2-text">
+                    <b id="s2-replies-label">{L.replyCleanupTitle}</b>
+                    <small>{L.replyCleanupDesc}</small>
+                  </div>
+                  <Select<ReplyCleanup>
+                    labelledBy="s2-replies-label"
+                    value={s.replyCleanup}
+                    options={REPLY_CLEANUPS.map((v) => ({ value: v, label: L.replyCleanup[v] }))}
+                    onChange={(v) => setS({ ...s, replyCleanup: v })}
+                  />
+                </div>
+              </div>
+            <details className="s2-advanced">
+              <summary>
+                <Icon name="right" size={14} className="s2-chev" />
+                <b>{L.advanced}</b>
+                <small>{L.advancedHint}</small>
+              </summary>
+              <TelegramKey tg={platform.telegram} />
+            </details>
+              </>
+              </Panel>
+            )}
+
+            {(
+              <Panel id="topics" current={current} name={SECTION.topics.name} focusRef={panels}>
           <div className="s2-panel">
+            <div className="s2-row">
+              <div className="s2-text">
+                <small>{T.rules.desc}</small>
+              </div>
+            </div>
+            {ruleRows.length === 0 && (
+              <div className="s2-row">
+                <small className="s2-note">{T.rules.empty}</small>
+              </div>
+            )}
+            {ruleRows.map((r) => (
+              <div key={`${r.field}:${r.key}`} className="s2-row s2-icon-row">
+                <Icon name={r.field === "channels" ? "send" : "link"} size={16} />
+                <div className="s2-text">
+                  <b>{r.label}</b>
+                  <small>→ {topicName(r.topic)}</small>
+                </div>
+                <button className="icon-btn" aria-label={T.rules.remove(r.label)} title={T.rules.remove(r.label)} onClick={() => props.onRemoveRule(r.field === "channels" ? "channel" : "site", r.key)}>
+                  <Icon name="close" size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+              </Panel>
+            )}
+
+            {(
+              <Panel id="data" current={current} name={SECTION.data.name} focusRef={panels}>
+          <div className="s2-panel">
+            <div className="s2-row s2-icon-row">
+              <Icon name="folder" size={16} />
+              <div className="s2-text">
+                <b>{L.dataLibrary}</b>
+                {platform.kind === "web" ? <small>{L.dataWhereWeb}</small> : <code>%APPDATA%\io.getkipple.app</code>}
+              </div>
+            </div>
+            <div className="s2-row s2-icon-row">
+              <Icon name="photo" size={16} />
+              <div className="s2-text">
+                <b>{L.dataMedia}</b>
+                <small>{L.dataMediaDesc}</small>
+              </div>
+            </div>
+            {platform.telegram && <BackupRow tg={platform.telegram} />}
+            <div className="s2-row s2-icon-row danger">
+              <Icon name="trash" size={16} />
+              <div className="s2-text">
+                <b>{L.wipe}</b>
+                <small>{L.wipeDesc}</small>
+              </div>
+              <HoldToConfirm doneLabel={L.wipeDone} onHold={props.onWipe}>
+                {L.wipeHold}
+              </HoldToConfirm>
+            </div>
+          </div>
+              </Panel>
+            )}
+
+            {sections.includes("privacy") && (
+              <Panel id="privacy" current={current} name={SECTION.privacy.name} focusRef={panels}>
+              <div className="s2-panel">
+                {FEATURES.ai && (
+                  <>
             <div className="s2-row">
               <div className="s2-text">
                 <b>{L.aiTitle}</b>
@@ -215,40 +376,9 @@ export function SettingsDialog(props: {
                 </span>
               </div>
             )}
-          </div>
-            </>
-          )}
-
-          <h3 className="s2-sec">{T.rules.title}</h3>
-          <div className="s2-panel">
-            <div className="s2-row">
-              <div className="s2-text">
-                <small>{T.rules.desc}</small>
-              </div>
-            </div>
-            {ruleRows.length === 0 && (
-              <div className="s2-row">
-                <small className="s2-note">{T.rules.empty}</small>
-              </div>
-            )}
-            {ruleRows.map((r) => (
-              <div key={`${r.field}:${r.key}`} className="s2-row s2-icon-row">
-                <Icon name={r.field === "channels" ? "send" : "link"} size={16} />
-                <div className="s2-text">
-                  <b>{r.label}</b>
-                  <small>→ {topicName(r.topic)}</small>
-                </div>
-                <button className="icon-btn" aria-label={T.rules.remove(r.label)} title={T.rules.remove(r.label)} onClick={() => props.onRemoveRule(r.field === "channels" ? "channel" : "site", r.key)}>
-                  <Icon name="close" size={14} />
-                </button>
-              </div>
-            ))}
-          </div>
-
-          {platform.canFetchLinks && (
-            <>
-              <h3 className="s2-sec">{L.secLinks}</h3>
-              <div className="s2-panel">
+                  </>
+                )}
+                {platform.canFetchLinks && (
                 <div className="s2-row">
                   <div className="s2-text">
                     <b>{L.fetchLinksTitle}</b>
@@ -259,63 +389,9 @@ export function SettingsDialog(props: {
                   </div>
                   <Switch label={L.fetchLinksTitle} checked={s.fetchLinks} onChange={(on) => setS({ ...s, fetchLinks: on })} />
                 </div>
-              </div>
-            </>
-          )}
-
-          {platform.telegram && (
-            <>
-              <h3 className="s2-sec">{L.secTelegram}</h3>
-              <div className="s2-panel">
-                <div className="s2-row">
-                  <div className="s2-text">
-                    <b id="s2-replies-label">{L.replyCleanupTitle}</b>
-                    <small>{L.replyCleanupDesc}</small>
-                  </div>
-                  <Select<ReplyCleanup>
-                    labelledBy="s2-replies-label"
-                    value={s.replyCleanup}
-                    options={REPLY_CLEANUPS.map((v) => ({ value: v, label: L.replyCleanup[v] }))}
-                    onChange={(v) => setS({ ...s, replyCleanup: v })}
-                  />
-                </div>
-              </div>
-            </>
-          )}
-
-          <h3 className="s2-sec">{L.secData}</h3>
-          <div className="s2-panel">
-            <div className="s2-row s2-icon-row">
-              <Icon name="folder" size={16} />
-              <div className="s2-text">
-                <b>{L.dataLibrary}</b>
-                {platform.kind === "web" ? <small>{L.dataWhereWeb}</small> : <code>%APPDATA%\io.getkipple.app</code>}
-              </div>
-            </div>
-            <div className="s2-row s2-icon-row">
-              <Icon name="photo" size={16} />
-              <div className="s2-text">
-                <b>{L.dataMedia}</b>
-                <small>{L.dataMediaDesc}</small>
-              </div>
-            </div>
-            {platform.telegram && <BackupRow tg={platform.telegram} />}
-            <div className="s2-row s2-icon-row danger">
-              <Icon name="trash" size={16} />
-              <div className="s2-text">
-                <b>{L.wipe}</b>
-                <small>{L.wipeDesc}</small>
-              </div>
-              <HoldToConfirm doneLabel={L.wipeDone} onHold={props.onWipe}>
-                {L.wipeHold}
-              </HoldToConfirm>
-            </div>
-          </div>
-
-          {telemetrySupported() && (
-            <>
-              <h3 className="s2-sec">{L.secStats}</h3>
-              <div className="s2-panel">
+                )}
+                {telemetrySupported() && (
+                  <>
                 <div className="s2-row">
                   <div className="s2-text">
                     <b>{L.statsTitle}</b>
@@ -334,24 +410,15 @@ export function SettingsDialog(props: {
                     </pre>
                   )}
                 </div>
+                  </>
+                )}
               </div>
-            </>
-          )}
-
-          {platform.telegram && (
-            <details className="s2-advanced">
-              <summary>
-                <Icon name="right" size={14} className="s2-chev" />
-                <b>{L.advanced}</b>
-                <small>{L.advancedHint}</small>
-              </summary>
-              <TelegramKey tg={platform.telegram} />
-            </details>
-          )}
+              </Panel>
+            )}
+          </div>
         </div>
 
         <footer className="s2-buttons">
-          <span className="s2-version">{props.version ? L.version(props.version) : ""}</span>
           <span className="spacer" />
           <button onClick={props.onClose} className="secondary">
             {T.common.cancel}
@@ -368,6 +435,32 @@ export function SettingsDialog(props: {
       />
     )}
     </>
+  );
+}
+
+/** Same width as the phone rules in Settings.css. */
+const PHONE = "(max-width: 640px)";
+
+type PanelRefs = React.MutableRefObject<Partial<Record<SettingsSection, HTMLDivElement | null>>>;
+
+/**
+ * One section's rows. Every section stays mounted and the others are only hidden, so a half-typed
+ * Telegram key, its error and an open "Advanced" survive switching sections.
+ */
+function Panel(props: { id: SettingsSection; current: SettingsSection; name: string; focusRef: PanelRefs; children: React.ReactNode }) {
+  return (
+    <div
+      ref={(el) => void (props.focusRef.current[props.id] = el)}
+      className="s2-section"
+      role="tabpanel"
+      id={`s2-panel-${props.id}`}
+      aria-labelledby={`s2-tab-${props.id}`}
+      tabIndex={-1}
+      hidden={props.id !== props.current}
+    >
+      <h3 className="s2-sec">{props.name}</h3>
+      {props.children}
+    </div>
   );
 }
 
