@@ -12,11 +12,15 @@ import { AiConsentDialog } from "./AiConsent";
 import { cleanRules, topicName, type TopicRules } from "../lib/library";
 import { Done, HoldToConfirm, Switch } from "./Motion";
 import "./Settings.css";
-import { LANGS, T, systemLang, type LangPref } from "../i18n";
+import { LANGS, T, lang, systemLang, type LangPref } from "../i18n";
+import { donateServices, SUPPORT_LINKS, type DonateService } from "../lib/support";
 import { telegramErrorText } from "../lib/telegram";
 import { REPLY_CLEANUPS, type ReplyCleanup } from "../lib/tgReplies";
 import type { TelegramApi, TelegramStatus } from "../platform/types";
 import { useEscape } from "./useEscape";
+import supportMascot from "../assets/support-mascot.webp";
+import { useBackdropClose } from "./useBackdropClose";
+import { PasswordInput } from "./PasswordInput";
 import { settingsSections, type SettingsSection } from "./settingsSections";
 
 export function SettingsDialog(props: {
@@ -36,6 +40,7 @@ export function SettingsDialog(props: {
   onClose: () => void;
 }) {
   useEscape(props.onClose);
+  const backdrop = useBackdropClose(props.onClose);
   const [s, setS] = useState(props.settings);
   const [key, setKey] = useState("");
   /** Ticking AI on without an earlier consent first shows the consent dialog. */
@@ -84,6 +89,7 @@ export function SettingsDialog(props: {
     topics: { name: T.rules.title, icon: "hash" },
     data: { name: L.secData, icon: "folder" },
     privacy: { name: L.secPrivacy, icon: "eye" },
+    support: { name: L.secSupport, icon: "heart" },
   };
   const current = sections.includes(section) ? section : sections[0];
 
@@ -108,7 +114,7 @@ export function SettingsDialog(props: {
 
   return (
     <>
-    <div className="modal-backdrop" onClick={props.onClose}>
+    <div className="modal-backdrop" {...backdrop}>
       <div className={`modal settings s2${opened ? " s2-open" : ""}`} role="dialog" aria-modal="true" aria-labelledby="s2-title" onClick={(e) => e.stopPropagation()}>
         <header className="s2-head">
           <button className="s2-back" onClick={() => (setOpened(false), setFocusTo("tab"))} aria-label={L.back}>
@@ -147,7 +153,11 @@ export function SettingsDialog(props: {
                 </button>
               ))}
             </div>
-            <span className="s2-version">{props.version ? L.version(props.version) : ""}</span>
+            {props.version && (
+              <div className="s2-nav-foot">
+                <span className="s2-version">{L.version(props.version)}</span>
+              </div>
+            )}
           </nav>
 
           <div className="s2-body">
@@ -350,7 +360,7 @@ export function SettingsDialog(props: {
               </div>
               <div className="s2-key-input">
                 <Icon name="lock" size={14} />
-                <input type="password" aria-label={L.apiKey} placeholder={props.hasKey ? L.keyKeep : "sk-ant-..."} value={key} onChange={(e) => setKey(e.target.value)} />
+                <PasswordInput aria-label={L.apiKey} autoComplete="off" placeholder={props.hasKey ? L.keyKeep : "sk-ant-..."} value={key} onChange={setKey} />
                 {props.hasKey && (
                   <button className="secondary small" onClick={() => confirm(L.forgetKeyConfirm) && props.onForgetKey()}>
                     {L.forgetKey}
@@ -415,6 +425,10 @@ export function SettingsDialog(props: {
               </div>
               </Panel>
             )}
+
+            <Panel id="support" current={current} name={SECTION.support.name} focusRef={panels}>
+              <SupportPanel />
+            </Panel>
           </div>
         </div>
 
@@ -440,6 +454,124 @@ export function SettingsDialog(props: {
 
 /** Same width as the phone rules in Settings.css. */
 const PHONE = "(max-width: 640px)";
+
+/** Opens an outbound link in the system browser; a middle click would open it inside the app window instead. */
+function Out(props: { href: string; className?: string; onFail: (href: string) => void; children: React.ReactNode }) {
+  return (
+    <a
+      className={props.className}
+      href={props.href}
+      onClick={(e) => {
+        e.preventDefault();
+        platform.openUrl(props.href).catch((err) => {
+          console.warn("support link", err);
+          props.onFail(props.href);
+        });
+      }}
+      onAuxClick={(e) => e.preventDefault()}
+    >
+      {props.children}
+    </a>
+  );
+}
+
+function Mark(props: { mark: DonateService["mark"] }) {
+  return (
+    <svg viewBox={props.mark.viewBox} width={18} height={18} aria-hidden="true" style={{ color: props.mark.color }}>
+      <path fill="currentColor" d={props.mark.d} />
+    </svg>
+  );
+}
+
+/** Settings → Support: thanks, the donation buttons, and free ways to help. */
+function SupportPanel() {
+  const G = T.settings.give;
+  const l = lang();
+  const [copied, setCopied] = useState(false);
+  /** What went wrong last, with the address to copy by hand; cleared after a while. */
+  const [note, setNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (!copied) return;
+    const t = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(t);
+  }, [copied]);
+  useEffect(() => {
+    if (!note) return;
+    const t = setTimeout(() => setNote(null), 8000);
+    return () => clearTimeout(t);
+  }, [note]);
+  const fail = (href: string) => setNote(G.openFailed(href.replace(/^mailto:/, "")));
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(SUPPORT_LINKS.site);
+      setCopied(true);
+      setNote(null);
+    } catch (err) {
+      console.warn("copy site link", err);
+      setNote(G.copyFailed(SUPPORT_LINKS.site));
+    }
+  }
+  const cards = [
+    { icon: "send", title: G.tgTitle, action: <Out onFail={fail} href={SUPPORT_LINKS.telegram} className="s2-action">{G.tgAction} <Icon name="external" size={12} /></Out> },
+    {
+      icon: "copy",
+      title: G.shareTitle,
+      action: (
+        <button type="button" className="link-btn s2-action" onClick={copyLink}>
+          {copied ? G.copied : G.shareAction}
+        </button>
+      ),
+    },
+    { icon: "star", title: G.starTitle, action: <Out onFail={fail} href={SUPPORT_LINKS.github} className="s2-action">{G.starAction} <Icon name="external" size={12} /></Out> },
+  ];
+  return (
+    <div className="s2-give">
+      <div className="s2-thanks">
+        <div>
+          <b>{G.thanksTitle}</b>
+          <p>{G.thanksText}</p>
+        </div>
+        <img src={supportMascot} alt="" width={96} height={96} />
+      </div>
+      <div className="s2-panel">
+        <div className="s2-row s2-icon-row">
+          <Icon name="heart" size={16} />
+          <div className="s2-text">
+            <b>{G.moneyTitle}</b>
+          </div>
+          <div className="s2-donate">
+            {donateServices(l).map((d) => (
+              <Out key={d.id} onFail={fail} href={d.url} className="s2-donate-btn">
+                <Mark mark={d.mark} />
+                <span>{d.id === "kofi" ? G.kofi : G.tribute}</span>
+              </Out>
+            ))}
+          </div>
+        </div>
+        {cards.map((c) => (
+          <div key={c.icon} className="s2-row s2-icon-row">
+            <Icon name={c.icon} size={16} />
+            <div className="s2-text">
+              <b>{c.title}</b>
+            </div>
+            {c.action}
+          </div>
+        ))}
+        <div className="s2-row s2-icon-row">
+          <Icon name="bulb" size={16} />
+          <div className="s2-text">
+            <b>{G.bug}</b>
+          </div>
+          <Out onFail={fail} href={SUPPORT_LINKS.mail} className="s2-action">{G.bugAction}</Out>
+        </div>
+      </div>
+      {/* Always there, so screen readers hear what changes in it. */}
+      <p className={`s2-note${note ? "" : " s2-quiet"}`} role="status">
+        {note ?? (copied ? G.copied : "")}
+      </p>
+    </div>
+  );
+}
 
 type PanelRefs = React.MutableRefObject<Partial<Record<SettingsSection, HTMLDivElement | null>>>;
 

@@ -303,6 +303,7 @@ export function telegramErrorText(e: unknown): string {
     [/PHONE_CODE_INVALID/, L.errCodeInvalid],
     [/PHONE_CODE_EXPIRED/, L.errCodeExpired],
     [/PHONE_CODE_EMPTY|NO_CODE_REQUESTED/, L.errNoCode],
+    [/AUTH_RESTART/, L.errRestart],
     [/PASSWORD_HASH_INVALID/, L.errPassword],
     [/SRP_ID_INVALID|SRP_PASSWORD_CHANGED/, L.errPasswordRetry],
     [/SIGN_UP_REQUIRED/, L.errSignUp],

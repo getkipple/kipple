@@ -21,12 +21,31 @@ test("All cards shows the cards", async ({ kipple, openAllCards }) => {
   await expect(kipple.locator("article").first()).toBeVisible();
 });
 
-test("search finds a card by a word from its title", async ({ kipple, openAllCards }) => {
+// Titles a card makes up on the spot ("Photo, 24 Nov", "Untitled", or a nearby message's text on an
+// uncaptioned photo) are not in the search index. A real library often starts with such photos, so
+// there the test looks among links, whose titles come from the link, its site or the message text.
+const madeUpTitle = ui(
+  (d) => [...[d.card.kindPhoto, d.card.kindVideo, d.card.kindGif, d.card.kindFile, d.card.kindAudio].map((k) => `${k}, `), d.common.untitled, d.card.unreadable],
+  { prefix: true },
+);
+
+test("search finds a card by a word from its title", async ({ kipple, openAllCards, sampleLibrary }) => {
   await openAllCards();
-  const title = (await kipple.locator("article h3").first().innerText()).trim();
-  const word = title.split(/[^\p{L}\p{N}]+/u).find((w) => w.length >= 4) ?? title;
-  await kipple.getByPlaceholder(ui((d) => d.toolbar.search)).fill(word);
-  await expect(kipple.locator("article h3").filter({ hasText: title }).first()).toBeVisible();
+  const links = kipple.getByRole("button", { name: ui((d) => d.nav.links) }).first();
+  const onlyLinks = !sampleLibrary && (await links.count()) > 0;
+  if (onlyLinks) await links.click();
+  try {
+    const titles = (await kipple.locator("article h3").allInnerTexts()).map((t) => t.trim());
+    const title = titles.find((t) => t && !madeUpTitle.test(t));
+    if (!sampleLibrary) test.skip(!title, "no link card on the first screen has a title of its own");
+    if (!title) throw new Error("the sample library should start with a titled card");
+    const word = title.split(/[^\p{L}\p{N}]+/u).find((w) => w.length >= 4) ?? title;
+    await kipple.getByPlaceholder(ui((d) => d.toolbar.search)).fill(word);
+    await expect(kipple.locator("article h3").filter({ hasText: title }).first()).toBeVisible();
+  } finally {
+    await kipple.getByPlaceholder(ui((d) => d.toolbar.search)).fill("");
+    if (onlyLinks) await links.click(); // back to everything, so the app is left as it was
+  }
 });
 
 test("a kind filter narrows the list", async ({ kipple, openAllCards, sampleLibrary }) => {
@@ -121,6 +140,19 @@ test("Settings shows one section at a time", async ({ kipple }) => {
   // Only looked at, never held: in the desktop app this is the real button.
   await expect(dialog.getByText(ui((d) => d.settings.wipe), { exact: true })).toBeVisible();
   await expect(dialog.getByText(ui((d) => d.theme.label), { exact: true })).toBeHidden();
+  await dialog.getByRole("button", { name: ui((d) => d.common.close) }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test("Settings has a Support section with the donation links", async ({ kipple }) => {
+  await kipple.getByRole("button", { name: ui((d) => d.toolbar.settings) }).first().click();
+  const dialog = kipple.getByRole("dialog", { name: ui((d) => d.settings.title) });
+  await dialog.getByRole("tab", { name: ui((d) => d.settings.secSupport) }).click();
+  const panel = dialog.getByRole("tabpanel", { name: ui((d) => d.settings.secSupport) });
+  // Only looked at, never clicked: they would open the browser.
+  await expect(panel.getByRole("link", { name: ui((d) => d.settings.give.kofi) })).toHaveAttribute("href", "https://ko-fi.com/tamekipple");
+  await expect(panel.getByRole("link", { name: ui((d) => d.settings.give.tribute) })).toHaveAttribute("href", /^https:\/\/web\.tribute\.tg\//);
+  await expect(panel.getByRole("link", { name: ui((d) => d.settings.give.starAction) })).toHaveAttribute("href", "https://github.com/getkipple/kipple");
   await dialog.getByRole("button", { name: ui((d) => d.common.close) }).click();
   await expect(dialog).toBeHidden();
 });

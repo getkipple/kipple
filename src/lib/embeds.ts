@@ -184,10 +184,13 @@ export function isVideoLink(url: string | undefined): boolean {
  */
 export function splitInstagram(title: string | undefined, description: string | undefined): { author?: string; caption?: string } {
   const unquote = (s: string) => s.trim().replace(/^["“«]/, "").replace(/["”»]\s*\.?\s*$/, "").trim();
-  const t = title?.match(/^(.+?) on Instagram:\s*([\s\S]*)$/i);
-  const d = description?.match(/^[^-]*?\b(?:likes?|comments?)\b[^-]*-\s*([\w.]+) on [^:]+:\s*([\s\S]*)$/i);
+  // A post without a caption has no ": “…”" part: just "Name on Instagram" and "N likes, M comments - user on May 1, 2024".
+  const t = title?.match(/^(.+?) on Instagram(?::\s*([\s\S]*))?$/i);
+  const d = description?.match(/^\s*\d[^-]*?\b(?:likes?|comments?)\b[^-]*-\s*([\w.]+) on [^:]+?(?::\s*([\s\S]*))?$/i);
   const author = t?.[1]?.trim() || d?.[1];
-  const caption = (d && unquote(d[2])) || (t && unquote(t[2])) || undefined;
+  // Only punctuation left (Instagram writes ": ." for an empty caption) is no caption.
+  const clean = (s: string | undefined) => (s && /[\p{L}\p{N}\p{So}]/u.test(s) ? unquote(s) : undefined);
+  const caption = clean(d?.[2]) || clean(t?.[2]) || undefined;
   if (author || caption) return { author, caption };
   // Already clean (the embed-page fallback stores "author в Instagram" + caption), or nothing usable.
   return { caption: description?.trim() || undefined };

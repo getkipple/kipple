@@ -10,7 +10,7 @@
 //! (src/lib/telegram.ts) where they are easy to test.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -197,12 +197,30 @@ fn forget_session() {
     }
 }
 
+/// The app's version as tauri.conf.json has it (the release workflow writes the version there,
+/// not into Cargo.toml), set once at startup by lib.rs.
+static APP_VERSION: OnceLock<String> = OnceLock::new();
+
+pub fn set_app_version(version: String) {
+    // Set once, in setup; there is nothing to replace.
+    let _ = APP_VERSION.set(version);
+}
+
+/// The version Telegram lists for this session (Settings → Devices, sign-in notices): a test
+/// build's label (e.g. 0.1.18-test.331), else the app's version.
+fn app_version() -> String {
+    match option_env!("KIPPLE_TEST_VERSION") {
+        Some(v) if !v.trim().is_empty() => v.trim().to_string(),
+        _ => APP_VERSION.get().cloned().unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string()),
+    }
+}
+
 fn connect() -> Result<Conn, String> {
     let (api_id, api_hash) = api_credentials().ok_or("NO_API")?;
     let session = Arc::new(load_session());
     let params = ConnectionParams {
         device_model: "Kipple".into(),
-        app_version: env!("CARGO_PKG_VERSION").into(),
+        app_version: app_version(),
         // Short rate-limit waits are slept through here; longer ones go back to the UI,
         // which shows the pause and resumes by itself.
         retry_policy: Box::new(AutoSleep { threshold: Duration::from_secs(15), ..Default::default() }),
@@ -381,7 +399,13 @@ pub async fn tg_clear_api(state: tauri::State<'_, TgState>) -> Result<(), String
 pub async fn tg_request_code(state: tauri::State<'_, TgState>, phone: String) -> Result<(), String> {
     let mut c = conn(&state).await?;
     let hash = c.api_hash.clone();
-    let token = c.client.request_login_code(phone.trim(), &hash).await.map_err(err)?;
+    let token = match c.client.request_login_code(phone.trim(), &hash).await {
+        // A sign-in left unfinished on this connection (e.g. a wrong cloud password, then the
+        // dialog was closed): Telegram drops it and asks to start over, and the next request works.
+        Err(e) if e.is("AUTH_RESTART") => c.client.request_login_code(phone.trim(), &hash).await,
+        other => other,
+    }
+    .map_err(err)?;
     c.login = Some(token);
     c.password = None;
     c.password_needed = false;

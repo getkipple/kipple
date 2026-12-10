@@ -51,6 +51,11 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .manage(telegram::TgState::default())
         .setup(|app| {
+            // Telegram lists the session with this version; the release sets it in tauri.conf.json only.
+            {
+                use tauri::Manager;
+                telegram::set_app_version(app.package_info().version.to_string());
+            }
             // Checks GitHub Releases for a newer signed build; the UI asks before installing.
             #[cfg(desktop)]
             app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;

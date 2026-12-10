@@ -65,7 +65,8 @@
 .s2-back {
   display: none;
 }
-.s2-nav .s2-version {
+/* Under the sections: the version. */
+.s2-nav-foot {
   padding: 4px 10px;
 }
 
@@ -213,6 +214,16 @@
   background: transparent;
   padding: 10px 0;
   box-shadow: none;
+}
+.s2-key-input .pass {
+  flex: 1;
+  min-width: 0;
+}
+.s2-key-input .pass > input {
+  padding-right: 36px;
+}
+.s2-key-input button {
+  border-radius: 5px; /* concentric with the field: 10 − border 1 − padding 4 */
 }
 .s2-key-input input:focus {
   outline: none;
@@ -428,4 +439,123 @@
     white-space: nowrap;
     padding-inline: 6px;
   }
+}
+
+/* Settings → Support: thanks, the donation buttons, and free ways to help. */
+.s2-give {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 10px;
+}
+.s2-thanks {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 20px;
+  border-radius: 14px;
+  /* Same warm paper as the cleanup banner on the overview (App.css .cleanup-banner). */
+  background: #f7f1ea;
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+:root[data-theme="dark"] .s2-thanks {
+  background: #26211c;
+}
+.s2-thanks b {
+  display: block;
+  font-size: 17px;
+  font-weight: 650;
+  margin-bottom: 4px;
+}
+/* The mascot holding a heart, from the sticker pack (brand/ mascot, no legs). */
+.s2-thanks img {
+  flex-shrink: 0;
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  margin: -4px 0;
+}
+.s2-thanks p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink);
+  opacity: 0.8;
+}
+.s2-donate {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+.s2-donate-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.s2-donate-btn:hover {
+  background: var(--hover);
+}
+.s2-donate-btn svg {
+  flex-shrink: 0;
+}
+.s2-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  font-size: 12.5px;
+  color: var(--accent-ink);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.s2-action:hover {
+  text-decoration: underline;
+}
+/* Only for screen readers: "Copied" is already on the button. */
+.s2-quiet {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .s2-thanks img {
+    width: 72px;
+    height: 72px;
+  }
+}
+
+/* Support rows: centred, accent icons; the donate row puts its buttons on a
+   second line, aligned with the title (icon 18 + gap 14). */
+.s2-give .s2-panel .s2-row {
+  align-items: center;
+}
+.s2-give .s2-panel .s2-row > svg {
+  margin-top: 0;
+  color: var(--accent);
+}
+.s2-give .s2-panel .s2-text b {
+  white-space: nowrap;
+}
+.s2-give .s2-panel .s2-row:first-child {
+  flex-wrap: wrap;
+  row-gap: 10px;
+}
+.s2-give .s2-panel .s2-row:first-child .s2-donate {
+  flex-basis: 100%;
+  margin-top: 0;
+  padding-left: 32px;
 }

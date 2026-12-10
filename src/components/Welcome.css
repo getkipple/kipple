@@ -233,48 +233,18 @@
   color: var(--danger);
   text-align: center;
 }
-/* The password field with its show/hide button inside, on the right. */
-.w-pass {
-  position: relative;
-}
-.w-pass > input {
-  width: 100%;
+/* The password field (PasswordInput) at the welcome screen's size. */
+.pass.w-pass > input {
   height: 48px;
   border-radius: 12px;
   padding: 0 46px 0 14px;
   font-size: 16px;
-  box-sizing: border-box;
 }
-.w-eye {
-  position: absolute;
-  top: 6px;
+.w-pass > .pass-eye {
   right: 6px;
   width: 36px;
   height: 36px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--muted);
-}
-.w-eye:hover {
-  color: var(--ink);
-}
-/* Under the password field: layout and Caps Lock. The line keeps its height so nothing jumps. */
-.w-keys {
-  display: flex;
-  gap: 12px;
-  min-height: 18px;
-  margin: 8px 0 0;
-  font-size: 13px;
-  line-height: 18px;
-  color: var(--muted);
-}
-.w-caps {
-  color: var(--warn);
-  font-weight: 600;
+  border-radius: 6px; /* concentric with the 12px field, 6px in */
 }
 .w-form > .w-error {
   text-align: left;
@@ -418,4 +388,10 @@
   .w-cell {
     transition: none;
   }
+}
+
+/* Language switch in the footer: the current language reads as text. */
+.w-foot .lang-switch .link-btn[aria-current="true"] {
+  color: inherit;
+  cursor: default;
 }

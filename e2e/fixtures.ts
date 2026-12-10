@@ -83,8 +83,13 @@ export const test = base.extend<Fixtures>({
     const onError = (e: Error) => errors.push(e.message);
     app.on("pageerror", onError);
 
-    if (cdp) await app.keyboard.press("Escape"); // a panel left open by the previous test
-    else await app.goto("./?demo");
+    if (cdp) {
+      // The desktop app is one window for all tests: close a panel left open by the previous test and
+      // clear its search (with a query, Overview shows search results instead of the overview).
+      await app.keyboard.press("Escape");
+      const search = app.getByPlaceholder(ui((d) => d.toolbar.search));
+      if ((await search.count()) && (await search.inputValue())) await search.fill("");
+    } else await app.goto("./?demo");
     // A fresh install opens on the start screen: then both targets use the sample library.
     const demo = app.getByRole("button", { name: ui((d) => d.welcome.demoTitle, { prefix: true }) }).first();
     const allCards = app.getByRole("button", { name: ui((d) => d.nav.all, { prefix: true }) });

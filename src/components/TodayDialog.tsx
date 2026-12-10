@@ -6,6 +6,7 @@ import { T, formatNumber, locale } from "../i18n";
 import { CardView } from "./CardView";
 import { Icon } from "./Icon";
 import { TopicMenu } from "./TopicMenu";
+import { useBackdropClose } from "./useBackdropClose";
 import mascot from "../../brand/kipple-mascot-light.svg";
 
 /** How a finished step can be taken back: the fields each card had before. */
@@ -54,6 +55,7 @@ export function TodayDialog(props: {
   const [undo, setUndo] = useState<Undo | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [sorted, setSorted] = useState(0);
+  const backdrop = useBackdropClose(props.onClose);
   const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<Element | null>(document.activeElement);
 
@@ -261,7 +263,7 @@ export function TodayDialog(props: {
   );
 
   return (
-    <div className="modal-backdrop" onClick={props.onClose}>
+    <div className="modal-backdrop" {...backdrop}>
       <div className="modal today" role="dialog" aria-modal="true" aria-labelledby="today-q" onClick={(e) => e.stopPropagation()}>
         {task ? (
           <>

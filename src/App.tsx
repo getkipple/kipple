@@ -27,7 +27,7 @@ import { AiConsentDialog } from "./components/AiConsent";
 import { Welcome } from "./components/Welcome";
 import { demoLibrary } from "./lib/demo";
 import { backupSaved, emptyTelegramLibrary, syncSaved } from "./lib/tgImport";
-import { T, lang, resolveLang, setLang } from "./i18n";
+import { T, lang, resolveLang, setLang, type Lang } from "./i18n";
 import type { AiLang } from "./lib/ai";
 import { Toast, type ToastMsg } from "./components/Motion";
 import { setRemoteAssets } from "./lib/assetUrl";
@@ -84,6 +84,8 @@ export default function App() {
   demoRef.current = demo;
   /** Settings as of now, for AI runs that start right after a save (state updates later). */
   const settingsRef = useRef(settings);
+  /** settings.json was read; until then saving would replace it with defaults. */
+  const settingsLoaded = useRef(false);
   settingsRef.current = settings;
   const libRef = useRef(lib);
   libRef.current = lib;
@@ -179,6 +181,7 @@ export default function App() {
         setRemoteAssets(s.fetchLinks && platform.canFetchLinks);
         setLib(l);
         setSettings(s);
+        settingsLoaded.current = true;
         setHasKey(!!k);
         void startTelemetry(s, !!l);
         if (demoOnly || (isWeb && q.has("demo"))) {
@@ -716,6 +719,17 @@ export default function App() {
     }
   }
 
+  /** The start screen's language switch. Saved like a Settings change, unless settings.json didn't load:
+   *  then only this session switches, so a click can't overwrite the person's settings with defaults. */
+  function pickLanguage(l: Lang) {
+    if (!settingsLoaded.current) {
+      setLang(l);
+      setSettings((s) => ({ ...s }));
+      return;
+    }
+    void applySettings({ ...settingsRef.current, language: l }).catch((e) => notify(T.app.saveFailed(String(e))));
+  }
+
   function askConsent(): Promise<boolean> {
     return new Promise((resolve) => setConsent(() => (ok: boolean) => (setConsent(null), resolve(ok))));
   }
@@ -1033,6 +1047,8 @@ export default function App() {
         telemetry={telemetrySupported() ? settings.telemetry : undefined}
         onTelemetry={(on) => void applySettings({ ...settingsRef.current, telemetry: on })}
         onSettings={() => setShowSettings(true)}
+        language={lang()}
+        onLanguage={pickLanguage}
         top={banners}
       >
         {settingsDialog}

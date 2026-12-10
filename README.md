@@ -22,6 +22,10 @@ The paper-plane button in the toolbar lays the library out inside Telegram: the 
 - By default junk, sensitive and hidden cards are not sent. Telegram limits sending speed, so the app goes card by card (about 2–3 seconds each) and waits out rate limits; «Стоп» or closing the app is safe, the next run continues where it stopped.
 - What was sent is remembered in `telegram.json`, so later runs only send new saves. Delete the group in Telegram and the next run starts a fresh one. Changing a card's theme after sending doesn't move it.
 
+## Support
+
+Kipple is made by one person. If it helps you, you can chip in: [getkipple.io/support](https://getkipple.io/support/).
+
 ## Where data lives
 
 | What | Where |

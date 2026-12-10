@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { T } from "../i18n";
+import { useBackdropClose } from "./useBackdropClose";
 
 /**
  * Asks before anything goes to the AI: says plainly that card text leaves the computer for
@@ -20,9 +21,11 @@ export function AiConsentDialog(props: { hasKey: boolean; onAllow: () => void; o
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
+  const backdrop = useBackdropClose(props.onDecline);
   const L = T.aiConsent;
   return (
-    <div className="modal-backdrop" onClick={(e) => (e.stopPropagation(), props.onDecline())}>
+    // The click stays here, as before: nothing under this prompt reacts to it.
+    <div className="modal-backdrop" onPointerDown={backdrop.onPointerDown} onClick={(e) => (e.stopPropagation(), backdrop.onClick(e))}>
       <div className="modal ai-consent" role="dialog" aria-modal="true" aria-labelledby="ai-consent-title" onClick={(e) => e.stopPropagation()}>
         <h2 id="ai-consent-title">{L.title}</h2>
         <p>{L.what}</p>

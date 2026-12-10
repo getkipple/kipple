@@ -5,6 +5,7 @@ import { FEATURES } from "../lib/features";
 import { T, formatNumber } from "../i18n";
 import { Icon } from "./Icon";
 import { useEscape } from "./useEscape";
+import { useBackdropClose } from "./useBackdropClose";
 
 export type TidyKind = "topics" | "tags";
 
@@ -25,6 +26,7 @@ export function TidyDialog(props: {
   onClose: () => void;
 }) {
   useEscape(props.onClose);
+  const backdrop = useBackdropClose(props.onClose);
   const L = T.tidy;
   const [kind, setKind] = useState<TidyKind>(FEATURES.tags ? (props.initial ?? "tags") : "topics");
   const [aiGroups, setAiGroups] = useState<Record<TidyKind, Array<{ into: string; from: string[] }>>>({ topics: [], tags: [] });
@@ -90,7 +92,7 @@ export function TidyDialog(props: {
   }
 
   return (
-    <div className="modal-backdrop" onClick={props.onClose}>
+    <div className="modal-backdrop" {...backdrop}>
       <div className="modal tidy" onClick={(e) => e.stopPropagation()}>
         <button className="close" onClick={props.onClose} aria-label={T.common.close}>
           ×

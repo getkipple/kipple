@@ -1,12 +1,13 @@
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import type { QrResult, TelegramApi } from "../platform/types";
 import { telegramErrorText } from "../lib/telegram";
 import { track } from "../lib/telemetry";
 import { qrPath } from "../lib/qr";
 import { cleanCode, codeCells } from "../lib/loginCode";
-import { currentLayout, layoutFromKey, type Layout } from "../lib/keyboardHints";
-import { T } from "../i18n";
+import { T, type Lang } from "../i18n";
+import { LangSwitch } from "./LangSwitch";
 import { Icon } from "./Icon";
+import { PasswordInput } from "./PasswordInput";
 import { Done, RiseList, Spark, StepIn } from "./Motion";
 import logoLight from "../../brand/kipple-logo-light.svg";
 import logoDark from "../../brand/kipple-logo-dark.svg";
@@ -35,6 +36,9 @@ export function Welcome(props: {
   /** Anonymous usage statistics on (desktop only; undefined hides the line). */
   telemetry?: boolean;
   onTelemetry?: (on: boolean) => void;
+  /** The interface language and its switch, here because Settings is out of reach before sign-in. */
+  language: Lang;
+  onLanguage: (l: Lang) => void;
   /** Banners above the screen (web build, update available). */
   top?: ReactNode;
   children?: ReactNode;
@@ -110,6 +114,7 @@ export function Welcome(props: {
             </button>
           </span>
         )}
+        <LangSwitch current={props.language} label={T.settings.language} onPick={props.onLanguage} />
       </footer>
       {props.children}
     </div>
@@ -400,7 +405,7 @@ function SignIn(props: { counted: Counted; tg: TelegramApi; showDemo?: boolean; 
             <label htmlFor="w-pass" className="w-sr">
               {L.passwordLabel}
             </label>
-            <PasswordInput value={password} onChange={setPassword} />
+            <PasswordInput id="w-pass" className="w-pass" autoComplete="current-password" autoFocus hints value={password} onChange={setPassword} />
             {errorLine}
             <button className="w-primary" disabled={busy || !password}>
               {TL.signIn}
@@ -439,69 +444,6 @@ function SignIn(props: { counted: Counted; tg: TelegramApi; showDemo?: boolean; 
         )}
       </StepIn>
     </section>
-  );
-}
-
-/**
- * The cloud password field: a show/hide button, and two quiet hints under it (the keyboard layout
- * that types now, a warning while Caps Lock is on), since the field hides what is typed.
- */
-function PasswordInput(props: { value: string; onChange: (password: string) => void }) {
-  const [caps, setCaps] = useState(false);
-  // Shown on request, also after "wrong password": the typed text stays, so it can be checked.
-  const [show, setShow] = useState(false);
-  const [layout, setLayout] = useState<Layout | null>(null);
-  useEffect(() => {
-    let alive = true;
-    void currentLayout().then((l) => alive && l && setLayout((cur) => cur ?? l));
-    return () => {
-      alive = false;
-    };
-  }, []);
-  const onKey = (e: KeyboardEvent<HTMLInputElement>) => {
-    setCaps(e.getModifierState("CapsLock"));
-    const l = layoutFromKey(e.key);
-    if (l) setLayout(l);
-  };
-  const W = T.welcome;
-  return (
-    <>
-      <div className="w-pass">
-        <input
-          id="w-pass"
-          type={show ? "text" : "password"}
-          autoComplete="current-password"
-          autoFocus
-          spellCheck={false}
-          autoCapitalize="off"
-          autoCorrect="off"
-          value={props.value}
-          onChange={(e) => props.onChange(e.target.value)}
-          onKeyDown={onKey}
-          onKeyUp={onKey}
-          onBlur={() => setCaps(false)}
-          aria-describedby={caps ? "w-caps" : undefined}
-        />
-        <button
-          type="button"
-          className="w-eye"
-          aria-label={show ? W.hidePassword : W.showPassword}
-          title={show ? W.hidePassword : W.showPassword}
-          aria-pressed={show}
-          onClick={() => setShow((v) => !v)}
-        >
-          <Icon name={show ? "eyeOff" : "eye"} size={18} />
-        </button>
-      </div>
-      <p className="w-keys">
-        {layout && <span>{W.keyboardLayout(layout)}</span>}
-        {caps && (
-          <span className="w-caps" id="w-caps" role="status">
-            {W.capsLock}
-          </span>
-        )}
-      </p>
-    </>
   );
 }
 

@@ -9,6 +9,8 @@ import { hashtagPlan, MAX_TG_TAGS, tagPlan, TAGS_PER_MESSAGE, likelyUsable, type
 import { FEATURES } from "../lib/features";
 import { T } from "../i18n";
 import { useEscape } from "./useEscape";
+import { useBackdropClose } from "./useBackdropClose";
+import { PasswordInput } from "./PasswordInput";
 
 type Step = "loading" | "noApi" | "phone" | "code" | "password" | "ready";
 
@@ -33,9 +35,16 @@ export function TelegramDialog(props: {
   onOpenSettings: () => void;
   onClose: () => void;
 }) {
-  useEscape(props.onClose);
   const { tg } = props;
   const [step, setStep] = useState<Step>("loading");
+  // A sign-in in progress (code sent, or the cloud password asked) needs a new code once the dialog
+  // is gone: only the × closes it then, not Esc or a click outside (#152).
+  const signingIn = step === "code" || step === "password";
+  const closeOutside = () => {
+    if (!signingIn) props.onClose();
+  };
+  useEscape(closeOutside);
+  const backdrop = useBackdropClose(closeOutside);
   const [state, setState] = useState<BoardState | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,7 +119,7 @@ export function TelegramDialog(props: {
   const L = T.telegram;
 
   return (
-    <div className="modal-backdrop" onClick={props.onClose}>
+    <div className="modal-backdrop" {...backdrop}>
       <div className="modal settings telegram" onClick={(e) => e.stopPropagation()}>
         <button className="close" onClick={props.onClose} aria-label={T.common.close}>
           ×
@@ -186,10 +195,12 @@ export function TelegramDialog(props: {
               });
             }}
           >
-            <label>
-              {L.password}{hint ? L.passwordHint(hint) : ""}
-              <input type="password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} />
-            </label>
+            <div className="tg-pass">
+              <label htmlFor="tg-password">
+                {L.password}{hint ? L.passwordHint(hint) : ""}
+              </label>
+              <PasswordInput id="tg-password" autoComplete="current-password" autoFocus hints value={password} onChange={setPassword} />
+            </div>
             <div className="dialog-buttons">
               <span className="spacer" />
               <button disabled={busy || !password}>{L.signIn}</button>

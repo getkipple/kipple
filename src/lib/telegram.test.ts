@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { setLang } from "../i18n";
 import type { TelegramApi } from "../platform/types";
 import type { Card } from "./types";
-import { buildPlan, emptyBoardState, hashtag, noteFor, otherTopic, sendToTelegram, type BoardState } from "./telegram";
+import { buildPlan, emptyBoardState, hashtag, noteFor, otherTopic, sendToTelegram, telegramErrorText, type BoardState } from "./telegram";
 
 const ai = (topic: string, extra: Partial<NonNullable<Card["ai"]>> = {}): Card["ai"] => ({
   title: "Заголовок",
@@ -190,5 +190,20 @@ describe("language", () => {
     const state: BoardState = { ...emptyBoardState(), topics: { Разное: 7 } };
     expect(otherTopic(state)).toBe("Разное");
     expect(otherTopic(emptyBoardState())).toBe("Other");
+  });
+});
+
+describe("telegramErrorText", () => {
+  it("explains AUTH_RESTART instead of showing the raw error", () => {
+    setLang("en");
+    expect(telegramErrorText("AUTH_RESTART")).toBe("Telegram asked to start signing in again. Press Get code once more.");
+    expect(telegramErrorText("AUTH_RESTART")).not.toContain("AUTH_RESTART");
+    setLang("ru");
+    expect(telegramErrorText(new Error("AUTH_RESTART"))).toContain("Получить код");
+  });
+
+  it("still shows unknown errors with their code", () => {
+    setLang("en");
+    expect(telegramErrorText("SOMETHING_NEW")).toContain("SOMETHING_NEW");
   });
 });

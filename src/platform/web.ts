@@ -100,7 +100,9 @@ export const platform: Platform = {
     return f;
   },
   async openUrl(url) {
-    window.open(url, "_blank", "noopener");
+    // A mail link opened in a new tab leaves an empty tab behind; the mail app opens either way.
+    if (url.startsWith("mailto:")) location.href = url;
+    else window.open(url, "_blank", "noopener");
   },
   async openFile(sourceDir, rel) {
     const url = platform.mediaUrl(sourceDir, rel);

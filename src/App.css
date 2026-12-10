@@ -171,6 +171,12 @@ select {
   padding: 7px 10px;
   width: 100%;
 }
+/* WebView2 (Edge) draws its own reveal and clear buttons inside inputs. Kipple's password fields
+   have their own show/hide button (PasswordInput), so the native ones would be a second "eye". */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
 /* Focus: no coloured ring on click; a quiet neutral border/outline only. */
 input:focus,
 textarea:focus,
@@ -557,6 +563,11 @@ code {
   color: var(--ink);
   text-align: left;
   padding: 7px 8px;
+  /* Concentric with the menu: 10 − border 1 − padding 6, not below half of 10 (see CLAUDE.md). */
+  border-radius: 5px;
+}
+.menu input {
+  border-radius: 5px;
 }
 .menu button:hover {
   background: var(--hover);
@@ -624,7 +635,6 @@ code {
   display: flex;
   align-items: center;
   gap: 8px;
-  border-radius: 7px;
   font-size: 13.5px;
 }
 .select-menu button.on {
@@ -740,7 +750,6 @@ code {
   display: flex;
   align-items: center;
   gap: 10px;
-  border-radius: 7px;
 }
 .sort-menu button .icon {
   color: var(--muted);
@@ -1092,7 +1101,8 @@ code {
   width: 28px;
   height: 28px;
   padding: 0;
-  border-radius: 7px;
+  /* Concentric with the card corner, 8px in: 12 − 8, not below half of 12. */
+  border-radius: 6px;
   background: var(--panel);
   color: var(--ink);
   box-shadow: var(--shadow-float);
@@ -1215,6 +1225,9 @@ code {
   -webkit-line-clamp: 1;
 }
 
+.card.view-list:not(.cover-right) .ha {
+  border-radius: 5px; /* list cards are 10px round */
+}
 .card.view-list.cover-right {
   flex-direction: row-reverse;
 }
@@ -2339,6 +2352,16 @@ code {
 .tg-form p {
   margin: 0;
   line-height: 1.5;
+}
+/* The cloud password: its label, the field (PasswordInput) and the layout / Caps Lock line. */
+.tg-pass {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tg-form .tg-pass .pass-keys {
+  margin: 0;
+  font-size: 12.5px;
 }
 .modal .error {
   color: var(--danger);

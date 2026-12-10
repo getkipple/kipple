@@ -6,7 +6,7 @@
 export const changelog = [
   {
     ver: "0.1.18",
-    date: "2026-11-30",
+    date: "2026-12-10",
     en: [
       "Cleanup: after the first load Kipple sorts your archive into piles (obvious junk, duplicates, by channel, by site and more), one decision per pile",
       "Topics without AI: send everything from a channel or site to a topic, and links to well-known sites sort themselves",
@@ -28,6 +28,9 @@ export const changelog = [
       "Settings are split into sections in a side column: Appearance, Telegram, Topics without AI, Data and Privacy",
       "Full-window photos: the cross on the Close button is now centred",
       "The overview opens with a banner: how many cards are still in a heap, and one button into Cleanup",
+      "Instagram posts without a caption are titled with the author’s name instead of a likes count",
+      "Switch between English and Russian right on the sign-in screen",
+      "Settings → Support: donate through Ko-fi or Tribute, or help for free with a star or a link to a friend",
     ],
     ru: [
       "«Уборка»: после первой загрузки Kipple раскладывает архив на кучи (очевидный мусор, дубли, по каналам, по сайтам и другие), на каждую одно решение",
@@ -42,7 +45,7 @@ export const changelog = [
       "Превью ссылок загружаются только по кнопке «Загрузить превью»: импорт и загрузка из Telegram больше не ходят на другие сайты",
       "Карточки (и всё выделенное) можно перетащить на тему в боковой панели",
       "На каждой карточке виден канал, откуда она пришла; клик показывает все карточки из него",
-      "Открытую карточку можно разобрать с клавиатуры: I — в важное, Delete — в мусор, Ctrl+Z — отменить",
+      "Открытую карточку можно разобрать с клавиатуры (I: в важное, Delete: в мусор, Ctrl+Z: отменить)",
       "Голосовые и аудио получили свой фильтр",
       "Видео прямо в карточке ещё с нескольких сайтов: TikTok, Rutube, VK Видео и Dailymotion; у Reels из Instagram видно только само видео",
       "Новое окно установки: Киппл наводит порядок в хламе",
@@ -50,6 +53,9 @@ export const changelog = [
       "Настройки разложены по разделам в колонке слева: внешний вид, Telegram, темы без ИИ, данные и приватность",
       "Фото на всё окно: крестик на круглой кнопке закрытия стоит ровно по центру",
       "«Обзор» начинается с баннера: сколько карточек ещё лежит кучей и кнопка, которая ведёт в «Уборку»",
+      "Посты Instagram без подписи называются по имени автора, а не числом лайков",
+      "Язык (русский или английский) можно сменить прямо на экране входа",
+      "Настройки → Поддержать: скинуться через Tribute или Ko-fi, или помочь бесплатно звездой и ссылкой другу",
     ],
   },
   {

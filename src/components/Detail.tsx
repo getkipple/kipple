@@ -16,6 +16,7 @@ import { OPEN_MODES, PANEL_WIDTH, clampPanelWidth, hueOf, loadPanelWidth, savePr
 import { TopicMenu } from "./TopicMenu";
 import { NoteField, PropRow, StatusChip, TagsEditor } from "./CardProps";
 import { openCardFile } from "./openFile";
+import { useBackdropClose } from "./useBackdropClose";
 
 /** Messages up to this long (and without media or links) are shown as the card's heading. */
 const SHORT_TEXT = 140;
@@ -46,6 +47,7 @@ export function Detail(props: {
   const { card, lib } = props;
   const side = props.mode === "side";
   const panelRef = useRef<HTMLElement>(null);
+  const backdrop = useBackdropClose(props.onClose);
   const [width, setWidth] = useState(loadPanelWidth);
   const [dragging, setDragging] = useState(false);
   const [title, setTitle] = useState(effectiveTitle(card));
@@ -425,7 +427,7 @@ export function Detail(props: {
 
   if (props.mode === "side") return panel;
   return (
-    <div className={`peek-backdrop mode-${props.mode}`} onClick={props.onClose}>
+    <div className={`peek-backdrop mode-${props.mode}`} {...backdrop}>
       {panel}
     </div>
   );

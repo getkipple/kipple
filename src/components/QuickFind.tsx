@@ -8,6 +8,7 @@ import { Icon } from "./Icon";
 import { SiteIcon } from "./SiteIcon";
 import { KIND_ICON } from "./CardView";
 import { useEscape } from "./useEscape";
+import { useBackdropClose } from "./useBackdropClose";
 
 const LIMIT = 8;
 
@@ -18,6 +19,7 @@ export function QuickFind(props: { cards: Card[]; index: ReturnType<typeof build
   const found = useMemo(() => quickFind(props.cards, props.index, query, LIMIT), [props.cards, props.index, query]);
   const active = Math.min(at, Math.max(found.length - 1, 0));
   useEscape(props.onClose);
+  const backdrop = useBackdropClose(props.onClose);
   // Closing gives the focus back to where it was (an opened card takes it on its own).
   useEffect(() => {
     const was = document.activeElement as HTMLElement | null;
@@ -34,7 +36,7 @@ export function QuickFind(props: { cards: Card[]; index: ReturnType<typeof build
   }
 
   return (
-    <div className="modal-backdrop quick-backdrop" onClick={props.onClose}>
+    <div className="modal-backdrop quick-backdrop" {...backdrop}>
       <div className="quick-find" role="dialog" aria-modal="true" aria-label={T.quick.label} onClick={(e) => e.stopPropagation()}>
         <div className="quick-input">
           <Icon name="search" />

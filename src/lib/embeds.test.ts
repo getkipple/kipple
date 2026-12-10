@@ -103,12 +103,28 @@ describe("splitInstagram", () => {
     const d = "12K likes, 340 comments - chef.anna on May 1, 2024: \"Pasta in 10 minutes 🍝 full recipe\". ";
     expect(splitInstagram("Chef Anna on Instagram: \"Pasta in 10 min…\"", d)).toEqual({ author: "Chef Anna", caption: "Pasta in 10 minutes 🍝 full recipe" });
   });
+  it("takes the author from a post without a caption, and keeps the likes line out of the caption", () => {
+    const d = "3,998 likes, 33 comments - chef.anna on September 11, 2026";
+    expect(splitInstagram(undefined, d)).toEqual({ author: "chef.anna", caption: undefined });
+    expect(splitInstagram("Instagram", `${d}: .`)).toEqual({ author: "chef.anna", caption: undefined });
+    expect(splitInstagram("chef.anna on Instagram", `${d}. `)).toEqual({ author: "chef.anna", caption: undefined });
+  });
+  it("keeps a caption that is only an emoji", () => {
+    expect(splitInstagram(undefined, "12 likes, 1 comment - chef.anna on May 1, 2024: \"🍝\". ")).toEqual({ author: "chef.anna", caption: "🍝" });
+  });
+  it("leaves plain text that only mentions comments alone", () => {
+    expect(splitInstagram(undefined, "I got 5 comments - bob on tour")).toEqual({ caption: "I got 5 comments - bob on tour" });
+  });
   it("keeps an already clean caption", () => {
     expect(splitInstagram("chef.anna в Instagram", "Pasta in 10 minutes")).toEqual({ caption: "Pasta in 10 minutes" });
   });
 });
 
 describe("linkText", () => {
+  it("names the author, not the likes, when an Instagram post has no caption", () => {
+    const t = linkText({ url: "https://www.instagram.com/reel/DAbc-34/", title: "Instagram", description: "3,998 likes, 33 comments - chef.anna on September 11, 2026" });
+    expect(t).toEqual({ title: "chef.anna · Instagram", author: "chef.anna" });
+  });
   it("turns an Instagram run-on title into a heading and a description", () => {
     const t = linkText({ url: "https://www.instagram.com/reel/DAbc-12/", title: "Chef Anna on Instagram: \"Pasta in 10 minutes. You only need three things, and the sauce is done while the water boils\"" });
     expect(t.author).toBe("Chef Anna");
