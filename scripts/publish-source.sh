@@ -3,7 +3,7 @@
 # vX.Y.Z there, so the release made from that tag points at exactly the code it was built from.
 # Paths in .publicignore stay private. Used by .github/workflows/release.yml when RELEASE_REPO is set.
 #
-# Usage: scripts/publish-source.sh <owner/repo> <version>   (needs PUBLIC_REPO_TOKEN in the environment)
+# Usage: scripts/publish-source.sh <owner/repo> <version>   (needs PUBLIC_REPO_TOKEN in the environment: the GitHub App token from the workflow)
 # Prints the public commit sha. Safe to re-run for the same version: if the tag already holds the same
 # files it is reused; if it has no release yet (an earlier run failed later) it is moved to the new
 # commit; a tag that already has a release is never touched.
@@ -47,7 +47,7 @@ rc=0; pgit ls-remote --exit-code --heads origin main >/dev/null || rc=$?
 case "$rc" in
   0) pgit fetch -q --depth=1 origin main && git checkout -q -B main FETCH_HEAD ;;
   2) git checkout -q --orphan main ;;  # an empty repository: start its history
-  *) echo "::error::Cannot read $REPO (exit $rc): check PUBLIC_REPO_TOKEN and the repository name" >&2; exit 1 ;;
+  *) echo "::error::Cannot read $REPO (exit $rc): check that the GitHub App is installed on it and the repository name" >&2; exit 1 ;;
 esac
 git rm -rq --ignore-unmatch . >/dev/null
 cp -a "$WORK/tree/." .
@@ -62,8 +62,10 @@ if [ -n "$existing" ]; then
   fi
   code="$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $PUBLIC_REPO_TOKEN" \
     "https://api.github.com/repos/$REPO/releases/tags/$TAG")"
-  if [ "$code" != "404" ]; then
+  if [ "$code" = "200" ]; then
     echo "::error::$REPO already has a release $TAG with other source. Use a new version." >&2; exit 1
+  elif [ "$code" != "404" ]; then
+    echo "::error::Cannot check the release $TAG in $REPO (HTTP $code): check that the GitHub App is installed on it" >&2; exit 1
   fi
   echo "$TAG exists without a release, moving it to the new source" >&2
 fi
